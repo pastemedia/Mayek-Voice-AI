@@ -82,37 +82,53 @@ public final class MainActivity extends Activity {
         private String ext;
         private File file;
         private OutputStream output;
+        @JavascriptInterface public synchronized void abort(){
+            if(output!=null)try{output.close();}catch(IOException ignored){}
+            output=null;
+            if(file!=null)file.delete();
+            file=null;
+        }
         @JavascriptInterface public synchronized void begin(String e)throws IOException{
             if(file!=null||!("wav".equals(e)||"mp3".equals(e)||"txt".equals(e)||"srt".equals(e)))throw new IOException("Export unavailable");
             ext=e;file=File.createTempFile("audio","."+ext,getCacheDir());
-            output=new BufferedOutputStream(new FileOutputStream(file));
+            try{output=new BufferedOutputStream(new FileOutputStream(file));}
+            catch(IOException failure){abort();throw failure;}
         }
         @JavascriptInterface public synchronized void append(String data)throws IOException{
             output.write(Base64.decode(data,Base64.NO_WRAP));
         }
         @JavascriptInterface public synchronized void finish(String name)throws IOException{
-            output.close();
+            output.close();output=null;
             Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(ext.equals("wav")?"audio/wav":ext.equals("mp3")?"audio/mpeg":ext.equals("srt")?"application/x-subrip":"text/plain").putExtra(Intent.EXTRA_TITLE,name+"."+ext);
-            runOnUiThread(()->startActivityForResult(intent,3));
+            runOnUiThread(()->{
+                try{startActivityForResult(intent,3);}
+                catch(android.content.ActivityNotFoundException e){abort();notice("No document picker available");}
+            });
         }
-        synchronized void copy(Uri uri){
+        synchronized void save(Uri uri){
             if(file==null)return;
+            File completed=file;
+            file=null;
+            new Thread(()->copy(completed,uri)).start();
+        }
+        private void copy(File completed,Uri uri){
             try{
-                if(uri!=null)try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(uri)){
+                if(uri!=null)try(InputStream in=new FileInputStream(completed);OutputStream out=getContentResolver().openOutputStream(uri)){
                     byte[] b=new byte[65536];int n;
                     while((n=in.read(b))!=-1)out.write(b,0,n);
-                    notice("Audio saved");
+
                 }
-            }catch(Exception ex){notice("Unable to save audio");}
-            finally{file.delete();file=null;}
+                if(uri!=null)notice("File saved");
+            }catch(Exception ex){notice("Unable to save file");}
+            finally{completed.delete();}
         }
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
         if(code==2&&picker!=null){picker.onReceiveValue(uri==null?null:new Uri[]{uri});picker=null;}
-        if(code==3)new Thread(()->files.copy(uri)).start();
+        if(code==3)files.save(uri);
     }
-    protected void onDestroy(){view.destroy();super.onDestroy();}
+    protected void onDestroy(){view.destroy();new Thread(files::abort).start();super.onDestroy();}
 }

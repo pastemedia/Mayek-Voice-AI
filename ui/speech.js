@@ -1,5 +1,5 @@
 'use strict';
-importScripts('fit.js','prosody.js','ort.wasm.min.js','fft.js','lame.min.js');
+importScripts('ort.wasm.min.js','fft.js');
 ort.env.wasm.numThreads=1;
 ort.env.wasm.wasmPaths=new URL('.',location.href).href;
 const rate=22050, nets={};
@@ -89,6 +89,7 @@ async function speak(line,vocab,opt){
   return finishAudio(audio,opt.volume,opt.natural);
 }
 function mp3(samples){
+  if(typeof lamejs==='undefined')importScripts('lame.min.js');
   const enc=new lamejs.Mp3Encoder(1,rate,96), parts=[];
   for(let i=0;i<samples.length;i+=1152)parts.push(enc.encodeBuffer(samples.subarray(i,i+1152)));
   parts.push(enc.flush());
@@ -98,6 +99,7 @@ self.onmessage=async({data:d})=>{
   try{
     if(d.pcm)return postMessage({embedding:await profile(d.pcm)});
     if(d.samples)return postMessage({mp3:mp3(d.samples)});
+    if(typeof durationFrames==='undefined')importScripts('fit.js','prosody.js');
     const vocab=await (await fetch('tokens.json')).json();
     const bad=[...new Set([...d.lines.join('')].filter(c=>vocab[c]===undefined))];
     if(bad.length)throw Error('Replace unsupported characters in the dictionary: '+bad.join(' '));

@@ -104,12 +104,15 @@ class PhraseDetector{
     this.emit=emit;this.frames=[];this.pos=0;this.quiet=0;this.voice=0;this.rest=new Float32Array();
   }
   push(input){
-    const data=new Float32Array(this.rest.length+input.length);
-    data.set(this.rest);data.set(input,this.rest.length);
+    let data=input;
+    if(this.rest.length){
+      data=new Float32Array(this.rest.length+input.length);
+      data.set(this.rest);data.set(input,this.rest.length);
+    }
     let i=0;
     for(;i+320<=data.length;i+=320){
-      const frame=data.slice(i,i+320);
-      let sum=0;for(const v of frame)sum+=v*v;
+      const frame=data.subarray(i,i+320);
+      let sum=0;for(let j=0;j<320;j++)sum+=frame[j]*frame[j];
       const rms=Math.sqrt(sum/320);
       this.pos+=20;this.frames.push({frame,rms});
       if(rms>.007){this.voice++;this.quiet=0}else this.quiet++;

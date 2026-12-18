@@ -19,6 +19,6 @@ if [ -z "${KEYSTORE:-}" ];then
   export SIGN_PASS=android
   test -f "$KEYSTORE" || keytool -genkeypair -alias preview -keystore "$KEYSTORE" -storepass:env SIGN_PASS -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=Mayek Voice Development"
 fi
-apksigner sign --ks "$KEYSTORE" --ks-pass env:SIGN_PASS --out dist/MayekVoice-AI-v0.3-Android.apk build/aligned.apk
-apksigner verify --verbose dist/MayekVoice-AI-v0.3-Android.apk
-aapt dump badging dist/MayekVoice-AI-v0.3-Android.apk | head -12
+apksigner sign --ks "$KEYSTORE" --ks-pass env:SIGN_PASS --out dist/MayekVoice-AI-v0.3.1-Android.apk build/aligned.apk
+apksigner verify --verbose dist/MayekVoice-AI-v0.3.1-Android.apk
+aapt dump badging dist/MayekVoice-AI-v0.3.1-Android.apk | head -12

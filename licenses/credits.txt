@@ -1,4 +1,4 @@
-Mayek Voice 0.3 preview by OMEGA OFFSET PRINTERS
+Mayek Voice 0.3.1 preview by OMEGA OFFSET PRINTERS
 MayekScript from pastemedia/Manipuri-AI v0.3.0-beta.5 (includes phonetic rules based on meiteilon/meitei-mayek).
 Manipuri FastPitch & HiFi-GAN checkpoints: AI4Bharat/Indic-TTS v1-checkpoints-release, trained using the IIT Madras Indic TTS database.
 Voice conversion and speaker encoder: MyShell OpenVoice V2 (MIT).

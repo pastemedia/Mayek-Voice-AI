@@ -1,4 +1,6 @@
-# Mayek Voice 0.3 preview
+# Mayek Voice 0.3.1 preview
+
+See the [0.3.1 audit](AUDIT.md) for performance measurements, privacy fixes, regression checks and remaining limitations.
 
 Offline Manipuri transcription, personalized narration and experimental voice conversion for Android and Windows. This standalone app reuses the converter from pastemedia/Manipuri-AI at 3f5539a. It leaves the Mayek translator unchanged.
 

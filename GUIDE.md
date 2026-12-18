@@ -1,10 +1,10 @@
-# Mayek Voice AI 0.3 · Offline preview
+# Mayek Voice AI 0.3.1 · Offline preview
 
 ## Install or update
 
-On Android, install **MayekVoice-AI-v0.3-Android.apk** over the previous preview. Keep the old app installed to preserve its local storage. This development build requires a current Android System WebView supporting WASM SIMD and AudioWorklet. The only declared Android permission is microphone access.
+On Android, install **MayekVoice-AI-v0.3.1-Android.apk** over the previous preview. Keep the old app installed to preserve its local storage. This development build requires a current Android System WebView supporting WASM SIMD and AudioWorklet. The only declared Android permission is microphone access.
 
-On Windows 10/11 x64, run **MayekVoice-AI-v0.3-Windows-Setup.exe** or extract **MayekVoice-AI-v0.3-Portable.zip** into its own folder and open **MayekVoice.exe**. Keep the portable folder intact. The preview is unsigned. Use the same Windows user account as before to access existing profiles. Both applications include the recognition and narration models. No separate online service is used.
+On Windows 10/11 x64, run **MayekVoice-AI-v0.3.1-Windows-Setup.exe** or extract **MayekVoice-AI-v0.3.1-Portable.zip** into its own folder and open **MayekVoice.exe**. Keep the portable folder intact. The preview is unsigned. Use the same Windows user account as before to access existing profiles. Both applications include the recognition and narration models. No separate online service is used.
 
 ## Dictate or transcribe
 

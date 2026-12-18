@@ -6,7 +6,7 @@ let profiles=[],projects=[],dict=JSON.parse(localStorage.dict||'{}');
 const settings={speed:['Speed',.65,1.45,.05,1],pitch:['Pitch',.8,1.2,.05,1],volume:['Volume',.1,1.2,.05,.9],pause:['Pause (ms)',0,1200,50,300]};
 function tab(name){
   if(!canNavigate(name))return;
-  if(name!=='clone'&&recorder?.state==='recording')recorder.stop();
+  if(name!=='clone')stopCloneRecording();
   $('desk').hidden=!['listen','transcribe'].includes(name);
   for(const section of document.querySelectorAll('section'))section.hidden=section.id!==name;
   for(const el of document.querySelectorAll('nav button'))el.classList.toggle('active',el.dataset.tab===name);
@@ -26,10 +26,15 @@ function read(id){
     r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
   });
 }
-function write(id,value){
+function write(id,value){return writeBatch([[id,value]])}
+function writeBatch(entries){
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('local','readwrite'),s=tx.objectStore('local');
-    if(value===undefined)s.delete(id);else s.put(value,id);
+    try{
+      for(const [id,value] of entries){
+        if(value===undefined)s.delete(id);else s.put(value,id);
+      }
+    }catch(e){tx.abort();reject(e);return}
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
   });
 }
@@ -73,7 +78,7 @@ function refresh(){
         const audio=await read(p.id);if(audio)show(audio,p.name);
       },Delete:async()=>{
         if(!confirm('Delete this saved project and audio?'))return;
-        projects=projects.filter(x=>x!==p);await write('projects',projects);await write(p.id);refresh();
+        await updateProjects(p,undefined,true);
       }});
     }
   }
@@ -106,11 +111,21 @@ $('voice').onchange=()=>{
 };
 for(const id of Object.keys(settings))$(id).addEventListener('input',changed);
 function options(){return Object.fromEntries(Object.keys(settings).map(k=>[k,+$(k).value]))}
+let projectWrites=Promise.resolve();
+function updateProjects(p,audio,remove=false){
+  const commit=async()=>{
+    const next=remove?projects.filter(x=>x!==p):[p,...projects];
+    await writeBatch([['projects',next],[p.id,audio]]);
+    projects=next;refresh();
+  };
+  const result=projectWrites.then(commit);
+  projectWrites=result.catch(()=>{});
+  return result;
+}
 $('save').onclick=async()=>{
   if(!$('text').value.trim()||active)return statusMsg('Finish editing before saving.');
   const p={id:crypto.randomUUID(),name:$('title').value.trim()||'Narration',voice:$('voice').value,opts:options(),natural:$('naturalRead').checked,text:$('text').value};
-  if(track)await write(p.id,track);
-  await write('projects',[p,...projects]);projects.unshift(p);refresh();statusMsg('Saved to Library.');
+  await updateProjects(p,track??undefined);statusMsg('Saved to Library.');
 };
 function busy(on){
   active=on;
@@ -122,8 +137,8 @@ function job(data,chunk){
   return new Promise((resolve,reject)=>{
     if(active)return reject(Error('A job is already running.'));
     releaseASR();busy(true);statusMsg('Preparing audio…');
-    worker??=new Worker('speech.js');
-    function stop(reason){worker.terminate();worker=null;busy(false);reject(Error(reason))}
+    function stop(reason){worker?.terminate();worker=null;busy(false);reject(Error(reason))}
+    try{worker??=new Worker('speech.js')}catch(e){return stop(e.message)}
     $('cancel').onclick=()=>stop('Cancelled.');
     worker.onerror=e=>stop(e.message||'Speech worker failed.');
     worker.onmessage=({data:r})=>{
@@ -132,7 +147,7 @@ function job(data,chunk){
       if(r.chunk)return chunk(r.chunk);
       busy(false);statusMsg('');resolve(r);
     };
-    worker.postMessage(data);
+    try{worker.postMessage(data)}catch(e){stop(e.message)}
   });
 }
 $('generate').onclick=async()=>{
@@ -183,11 +198,13 @@ async function saveAudio(blob,ext,title=trackName){
   const name=title.replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,70)||'Narration';
   if(window.MayekFiles){
     MayekFiles.begin(ext);
-    for(let i=0;i<blob.size;i+=32768){
-      const b=new Uint8Array(await blob.slice(i,i+32768).arrayBuffer());
-      MayekFiles.append(btoa(String.fromCharCode(...b)));
-    }
-    MayekFiles.finish(name);
+    try{
+      for(let i=0;i<blob.size;i+=32768){
+        const b=new Uint8Array(await blob.slice(i,i+32768).arrayBuffer());
+        MayekFiles.append(btoa(String.fromCharCode(...b)));
+      }
+      MayekFiles.finish(name);
+    }catch(e){MayekFiles.abort();throw e}
   }else{
     const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name+'.'+ext;
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
@@ -201,21 +218,45 @@ function review(blob){
   if(blob)$('review').src=URL.createObjectURL(blob);else $('review').removeAttribute('src');
 }
 $('audio').onchange=e=>{review(e.target.files[0]);e.target.value=''};
+let recordRequest=null;
+function stopCloneRecording(){
+  if(recordRequest)recordRequest.cancelled=true;
+  if(recorder?.state==='recording')recorder.stop();
+}
+$('consent').onchange=()=>{if(!$('consent').checked)stopCloneRecording()};
 $('record').onclick=async()=>{
-  if(recorder?.state==='recording')return recorder.stop();
+  if(recordRequest)return stopCloneRecording();
   if(!$('consent').checked)return statusMsg('Confirm permission first.');
   if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia)return statusMsg('Use Import audio or update your system WebView.');
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const request=recordRequest={cancelled:false};
   const parts=[];
-  try{recorder=new MediaRecorder(stream)}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
-  recorder.ondataavailable=e=>parts.push(e.data);
-  let sec=0;
-  recorder.onstop=()=>{
-    clearInterval(timer);stream.getTracks().forEach(t=>t.stop());
-    review(new Blob(parts,{type:recorder.mimeType}));$('record').textContent='● Record';
-  };
-  recorder.start();$('record').textContent='Stop';
-  const timer=setInterval(()=>{$('record').textContent='Stop · '+(++sec)+'s';if(sec>=60)recorder.stop()},1000);
+  let stream,timer;
+  function release(){
+    clearInterval(timer);
+    stream?.getTracks().forEach(t=>t.stop());
+    if(recordRequest!==request)return;
+    recorder=null;recordRequest=null;
+    $('record').textContent='● Record';$('audio').disabled=$('create').disabled=active;
+  }
+  $('record').textContent='Cancel';$('audio').disabled=$('create').disabled=true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(request.cancelled||document.hidden||$('clone').hidden||!$('consent').checked)return release();
+    const capture=recorder=new MediaRecorder(stream);
+    capture.ondataavailable=e=>parts.push(e.data);
+    capture.onerror=()=>{request.failed=true;release();statusMsg('Recording failed. Try again.')};
+    capture.onstop=()=>{
+      if(!request.failed&&$('consent').checked&&parts.length)review(new Blob(parts,{type:capture.mimeType}));
+      release();
+    };
+    capture.start();$('record').textContent='Stop';
+    const started=performance.now();
+    timer=setInterval(()=>{
+      const seconds=Math.floor((performance.now()-started)/1000);
+      $('record').textContent='Stop · '+seconds+'s';
+      if(seconds>=60&&capture.state==='recording')capture.stop();
+    },1000);
+  }catch(e){release();if(!request.cancelled)statusMsg(e.message)}
 };
 $('create').onclick=async()=>{
   const name=$('name').value.trim();

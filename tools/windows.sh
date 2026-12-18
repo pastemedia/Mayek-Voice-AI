@@ -10,7 +10,7 @@ python - <<'PY'
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 base=Path('build/windows')
-with open('windows/remove-generated.nsh','w') as f, ZipFile('dist/MayekVoice-AI-v0.3-Portable.zip','w',ZIP_DEFLATED,compresslevel=2) as z:
+with open('windows/remove-generated.nsh','w') as f, ZipFile('dist/MayekVoice-AI-v0.3.1-Portable.zip','w',ZIP_DEFLATED,compresslevel=2) as z:
  for p in sorted(base.rglob('*'),reverse=True):
   rel=p.relative_to(base)
   if p.is_file():z.write(p,rel)

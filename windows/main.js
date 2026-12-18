@@ -11,10 +11,13 @@ app.whenReady().then(()=>{
     return net.fetch(pathToFileURL(path.join(__dirname,'web',url.pathname.slice(1))).href);
   });
   const s=session.defaultSession;
-  s.setPermissionRequestHandler((wc,permission,answer,d)=>{
-    answer(permission==='media'&&wc.getURL().startsWith(origin+'/')&&d.mediaTypes?.every(t=>t==='audio'));
+  s.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(details,done)=>{
+    done({cancel:new URL(details.url).origin!==origin});
   });
-  s.setPermissionCheckHandler((wc,permission,requestingOrigin)=>permission==='media'&&requestingOrigin===origin);
+  s.setPermissionRequestHandler((wc,permission,answer,d)=>{
+    answer(permission==='media'&&wc?.getURL().startsWith(origin+'/')&&d.mediaTypes?.length===1&&d.mediaTypes[0]==='audio');
+  });
+  s.setPermissionCheckHandler((wc,permission,requestingOrigin,d)=>permission==='media'&&requestingOrigin===origin&&d.mediaType==='audio');
   s.on('will-download',(e,item)=>{
     if(!item.getURL().startsWith('blob:'+origin+'/')||!(/\.(mp3|wav|txt|srt)$/i.test(item.getFilename())))e.preventDefault();
   });

@@ -1,6 +1,6 @@
 Unicode true
 Name "Mayek Voice"
-OutFile "../dist/MayekVoice-AI-v0.3-Windows-Setup.exe"
+OutFile "../dist/MayekVoice-AI-v0.3.1-Windows-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Mayek Voice"
 RequestExecutionLevel user
 SetCompressor zlib

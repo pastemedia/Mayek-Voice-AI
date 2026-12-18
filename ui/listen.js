@@ -200,7 +200,8 @@ for(const ext of ['txt','srt'])$(ext==='txt'?'txtOut':'srt').onclick=()=>{
 };
 // Remember local exports by hash, without retaining a second copy of the recording.
 async function digest(blob){
-  const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+  const bytes=blob instanceof ArrayBuffer?blob:await blob.arrayBuffer();
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
 async function markRendered(pcm){
@@ -222,12 +223,13 @@ function lock(on){
   }
 }
 function shutdown(s){
+  s.resumeImport?.();
   s.stream?.getTracks().forEach(t=>t.stop());
   s.node?.disconnect();s.ctx?.close().catch(()=>{});s.ctx=null;
 }
 function fail(s,msg){
   if(!s||session!==s)return;
-  session=null;shutdown(s);releaseASR();lock(false);progress(msg);
+  session=null;s.queue.length=0;shutdown(s);releaseASR();lock(false);progress(msg);
 }
 $('abort').onclick=()=>fail(session,'Cancelled. Completed text retained. No session learning saved.');
 function observe(s,result,c){
@@ -273,10 +275,11 @@ async function finish(s){
 function pump(s){
   if(session!==s||s.running)return;
   const c=s.queue.shift();
+  s.resumeImport?.();
   if(!c){finish(s);return}
   s.running=true;
   progress('Transcribing · '+stamp(c.start)+' · '+s.queue.length+' waiting');
-  asr??=new Worker('recognize.js');
+  try{asr??=new Worker('recognize.js')}catch(e){return fail(s,e.message)}
   asr.onerror=e=>fail(s,e.message||'Recognition unavailable. Update your browser runtime.');
   asr.onmessage=({data:d})=>{
     if(session!==s)return;
@@ -298,7 +301,7 @@ function pump(s){
     if(s.live&&!s.closed)progress('Listening · '+stamp(s.detector.pos));
     pump(s);
   };
-  asr.postMessage({pcm:c.pcm,adapt:s.learn},[c.pcm.buffer]);
+  try{asr.postMessage({pcm:c.pcm,adapt:s.learn},[c.pcm.buffer])}catch(e){fail(s,e.message)}
 }
 function closeInput(s){
   if(session!==s||s.closed)return;
@@ -313,8 +316,33 @@ function stopLive(){
   s.node?.port.postMessage('flush');
   setTimeout(()=>closeInput(s),400);
 }
+// Limit the extra PCM held while the recognition worker catches up.
+// Check capacity every 100 ms, less than the minimum 160 ms voiced phrase.
+async function feedImport(s,audio){
+  const channels=Array.from({length:audio.numberOfChannels},(_,i)=>audio.getChannelData(i));
+  const pcm=channels[0];
+  let offset=0,nextYield=160000;
+  while(offset<pcm.length&&session===s){
+    if(s.queue.length>=4){
+      await new Promise(resolve=>{s.resumeImport=resolve});
+      s.resumeImport=null;
+      continue;
+    }
+    const end=Math.min(pcm.length,offset+1600);
+    for(let k=1;k<channels.length;k++){
+      const other=channels[k];
+      for(let i=offset;i<end;i++)pcm[i]+=(other[i]-pcm[i])/(k+1);
+    }
+    s.detector.push(pcm.subarray(offset,end));
+    offset=end;
+    if(offset>=nextYield){
+      nextYield=offset+160000;
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+  }
+}
 async function start(file){
-  if(!ready||active||session||recorder?.state==='recording')return;
+  if(!ready||active||session||recordRequest||recorder?.state==='recording')return;
   if(dirty&&!confirm('Replace unsaved transcript?'))return;
   const s=session={live:!file,queue:[],learn:$('natural').checked&&!personal().paused,refine:$('refine').checked,
     event:{type:'session',seconds:0,words:[],tempo:0,range:0},gaps:[]};
@@ -333,24 +361,22 @@ async function start(file){
     if(session!==s)return;
     if(file){
       if(file.size>256*1024**2)throw Error('Use a file under 256 MB.');
-      if(s.learn&&JSON.parse(localStorage.outputHashes||'[]').includes(await digest(file))){s.blocked=true;s.learn=false;s.anchor=null}
+      const bytes=await file.arrayBuffer();
+      if(session!==s)return;
+      if(s.learn&&JSON.parse(localStorage.outputHashes||'[]').includes(await digest(bytes))){
+        s.blocked=true;s.learn=false;s.anchor=null;
+      }
+      if(session!==s)return;
       const ctx=new OfflineAudioContext(1,1,16000);
-      const audio=await ctx.decodeAudioData(await file.arrayBuffer());
+      const audio=await ctx.decodeAudioData(bytes);
       if(session!==s)return;
       if(audio.duration>1800)throw Error('Split recordings longer than 30 minutes.');
-      const pcm=audio.getChannelData(0);
-      for(let k=1;k<audio.numberOfChannels;k++){
-        const other=audio.getChannelData(k);
-        for(let i=0;i<pcm.length;i++)pcm[i]+=(other[i]-pcm[i])/(k+1);
-      }
-      for(let i=0;i<pcm.length&&session===s;i+=160000){
-        s.detector.push(pcm.subarray(i,i+160000));await new Promise(r=>setTimeout(r,0));
-      }
+      await feedImport(s,audio);
       closeInput(s);
     }else{
       const ctx=s.ctx=new AudioContext({sampleRate:16000});
       await ctx.resume();await ctx.audioWorklet.addModule('capture.js');
-      if(session!==s)return;
+      if(session!==s||s.stopping||document.hidden)return fail(s,'Microphone stopped.');
       const input=s.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true}});
       if(session!==s||s.stopping||document.hidden){shutdown(s);fail(s,'Microphone stopped.');return}
       const node=s.node=new AudioWorkletNode(ctx,'capture',{channelCount:1,channelCountMode:'explicit'});
@@ -370,6 +396,6 @@ async function start(file){
 $('dictate').onclick=()=>session?stopLive():start();
 $('upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)start(f)};
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){stopLive();if(recorder?.state==='recording')recorder.stop()}
+  if(document.hidden){stopLive();stopCloneRecording()}
 });
 init();
