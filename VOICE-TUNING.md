@@ -2,7 +2,7 @@
 
 ## Training decision
 
-The updated encoder fits separate per-speaker FastPitch duration and pitch projection heads for **both** the female and male base voices (1,028 parameter adjustments total: 257 weights/bias per head × 2 heads × 2 speakers). It was trained on **16,021** local IndicTTS Manipuri recordings across all three shards (8,011 female, 8,010 male) plus **1,337** clean, high-confidence narration phrases (958 female, 379 male) extracted from `Manipuri Mahabharat Audio` Volumes 20, 23, and 32 and `MIGI YUM THUGAIBI Manipuri Wari Macha` via `tools/drive_features.py` (local IndicConformer ASR + SNR/alignment filtering), strictly excluding any transcript or audio hash appearing in the held-out selection or audit sets. The recognition network, decoder and HiFi-GAN vocoder stayed frozen. This is an offline build-time fine-tune. The app bundles the resulting encoder and never uploads audio.
+The updated encoder fits separate per-speaker FastPitch duration and pitch projection heads for **both** the female and male base voices (1,028 parameter adjustments total: 257 weights/bias per head × 2 heads × 2 speakers). It was trained on **16,021** local IndicTTS Manipuri recordings across all three shards (8,011 female, 8,010 male) plus **1,808** clean, high-confidence narration phrases (1,234 female, 574 male) extracted from `Manipuri Mahabharat Audio` Volumes 20, 23, 32, 33, and 34 and `MIGI YUM THUGAIBI Manipuri Wari Macha` via `tools/drive_features.py` (local IndicConformer ASR + SNR/alignment filtering), strictly excluding any transcript or audio hash appearing in the held-out selection or audit sets. The recognition network, decoder and HiFi-GAN vocoder stayed frozen. This is an offline build-time fine-tune. The app bundles the resulting encoder and never uploads audio.
 
 The training code extracts a voiced span and a pitch contour from each recording. It fits regularized Huber-reweighted residual weights to hidden features from the pretrained encoder, selecting regularization strength and extra-audio weighting on the held-out selection set per speaker and head. Duration supervision uses the total span. Pitch supervision compares six smoothed windows per utterance. Coarse time alignment and per-speaker normalization are approximations.
 
@@ -10,12 +10,12 @@ Two sets of recordings were excluded from fitting (identical to the 0.4.0 split)
 
 | Mean absolute duration error before Studio controls | Female base → tuned | Male base → tuned |
 |---|---:|---:|
-| Selection, 50 clips per speaker | 301.1 → 226.6 ms | 280.6 → 234.9 ms |
-| Audit, 100 clips per speaker | 325.7 → 249.4 ms | 278.3 → 224.5 ms |
+| Selection, 50 clips per speaker | 301.1 → 224.8 ms | 280.6 → 234.6 ms |
+| Audit, 100 clips per speaker | 325.7 → 251.1 ms | 278.3 → 237.4 ms |
 
-On the held-out 200-clip audit set, the female pitch estimation proxy improved from **13.06 to 11.17 Hz** (−14.5%) and the male pitch proxy improved from **6.63 to 5.74 Hz** (−13.4%). Both female and male projection heads are enabled in `assets/encode.onnx`. These are calibrated model prediction errors, not direct measurements of generated audio.
+On the held-out 200-clip audit set, the female pitch estimation proxy improved from **13.06 to 11.18 Hz** (−14.4%) and the male pitch proxy improved from **6.63 to 5.73 Hz** (−13.6%). Both female and male projection heads are enabled in `assets/encode.onnx`. These are calibrated model prediction errors, not direct measurements of generated audio.
 
-After the actual Studio duration controls at normal speed, the mean absolute difference between predicted length and reference speech span fell from **310.3 to 265.8 ms** on the 100 female audit clips and from **288.8 to 261.9 ms** on the 100 male audit clips. All 200 shipped encoder outputs matched the per-speaker projection updates in an independent numerical check (`tests/voice-heads.py`).
+After the actual Studio duration controls at normal speed, the mean absolute difference between predicted length and reference speech span fell from **310.3 to 258.5 ms** on the 100 female audit clips and from **288.8 to 266.8 ms** on the 100 male audit clips. All 200 shipped encoder outputs matched the per-speaker projection updates in an independent numerical check (`tests/voice-heads.py`).
 
 The pitch slider shifts the normalized predictor output in the same direction for both voices. One encoder pass accepts a token-level pitch curve including sentence-ending intonation, internal comma continuation lifts, and subtle declarative declination. No listener panel has rated naturalness yet, and this update does not establish any increase in transcription accuracy.
 
