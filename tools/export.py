@@ -10,9 +10,11 @@ out.mkdir(exist_ok=True)
 torch.set_grad_enabled(False)
 
 def export(net,name,inputs,outputs,dynamic):
-    torch.onnx.export(net.eval(),tuple(inputs.values()),str(out/(name+'.onnx')),
-                      input_names=list(inputs),output_names=outputs,opset_version=17,
-                      dynamic_axes={key:{axis:'n_'+key} for key,axis in dynamic.items()})
+    kw=dict(input_names=list(inputs),output_names=outputs,opset_version=17,
+            dynamic_axes={key:{axis:'n_'+key} for key,axis in dynamic.items()})
+    import inspect
+    if 'dynamo' in inspect.signature(torch.onnx.export).parameters:kw['dynamo']=False
+    torch.onnx.export(net.eval(),tuple(inputs.values()),str(out/(name+'.onnx')),**kw)
 
 def clone(folder):
     from openvoice.models import SynthesizerTrn

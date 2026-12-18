@@ -25,11 +25,13 @@ for file in sorted(root.glob('audit-*.npz')):
         assert np.isfinite(features).all()
         ref_d=row['d']
         ref_p=row['p']
-        if speaker==0:
-            w=np.array(weights['duration'])
-            ref_d=np.expm1(np.log1p(ref_d)+row['h']@w[:-1]+w[-1])
-            w=np.array(weights['pitch'])
-            ref_p=ref_p+row['g']@w[:-1]+w[-1]
+        sp_name='female' if speaker==0 else 'male'
+        sp_w=weights.get(sp_name) if sp_name in weights else (weights if speaker==0 else None)
+        if sp_w:
+            w=np.array(sp_w['duration'])
+            if np.any(w):ref_d=np.expm1(np.log1p(ref_d)+row['h']@w[:-1]+w[-1])
+            w=np.array(sp_w['pitch'])
+            if np.any(w):ref_p=ref_p+row['g']@w[:-1]+w[-1]
         np.testing.assert_allclose(d.ravel(),ref_d,rtol=1e-4,atol=1e-4)
         np.testing.assert_allclose(p.ravel(),ref_p+curve-1,rtol=1e-4,atol=1e-4)
         records.append(dict(old=row['d'].tolist(),new=d.ravel().tolist(),speaker=speaker,line=line,span=float(row['span'])))

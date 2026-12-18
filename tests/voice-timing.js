@@ -11,7 +11,7 @@ for(const speaker of [0,1]){
     return total+Math.abs(frames*256/22050-r.span);
  },0)/cases.length);
  console.log(speaker,'mean absolute timing error in seconds after Studio controls',scores);
- if(speaker===1)assert.equal(scores[0],scores[1]);
+ assert.ok(scores[1]<=scores[0],'speaker '+speaker+' timing regressed');
  assert.ok(pitchCurve('test?',opt).at(-1)>1);
  assert.ok(pitchCurve('test.',opt).at(-1)<1);
  assert.ok(pitchCurve('test.',{...opt,pitch:1.1}).every(x=>x>1));
