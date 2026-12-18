@@ -13,23 +13,47 @@ async function run(name,input){
   }
   return nets[name].run(input);
 }
-function spectrogram(pcm){
-  const fft=new FFT(1024), frame=new Float32Array(1024), spectrum=fft.createComplexArray();
-  const count=Math.floor(pcm.length/256), data=new Float32Array(count*513);
-  const win=frame.map((_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/1024));
-  for(let i=0;i<count;i++){
-    for(let j=0;j<1024;j++){
-      const k=Math.abs(i*256+j-384);
-      frame[j]=win[j]*pcm[k>=pcm.length?2*pcm.length-k-2:k];
-    }
-    fft.realTransform(spectrum,frame);
-    for(let j=0;j<513;j++)data[j*count+i]=Math.sqrt(spectrum[2*j]**2+spectrum[2*j+1]**2+1e-6);
+let stftFft,stftWin,stftFrame,stftSpectrum;
+function spectrogram(pcm,transposed=false){
+  if(!stftFft){
+    stftFft=new FFT(1024);
+    stftFrame=new Float32Array(1024);
+    stftSpectrum=stftFft.createComplexArray();
+    stftWin=new Float32Array(1024);
+    for(let i=0;i<1024;i++)stftWin[i]=0.5-0.5*Math.cos(2*Math.PI*i/1024);
   }
-  return tensor(data,[1,513,count]);
+  const len=pcm.length,count=Math.floor(len/256),data=new Float32Array(count*513);
+  const frame=stftFrame,win=stftWin,spectrum=stftSpectrum;
+  for(let i=0;i<count;i++){
+    const base=i*256-384;
+    if(base>=0&&base+1024<=len){
+      for(let j=0;j<1024;j++)frame[j]=win[j]*pcm[base+j];
+    }else{
+      for(let j=0;j<1024;j++){
+        const k=Math.abs(base+j);
+        frame[j]=win[j]*pcm[k>=len?2*len-k-2:k];
+      }
+    }
+    stftFft.realTransform(spectrum,frame);
+    if(transposed){
+      const row=i*513;
+      for(let j=0;j<513;j++){
+        const re=spectrum[2*j],im=spectrum[2*j+1];
+        data[row+j]=Math.sqrt(re*re+im*im+1e-6);
+      }
+    }else{
+      for(let j=0;j<513;j++){
+        const re=spectrum[2*j],im=spectrum[2*j+1];
+        data[j*count+i]=Math.sqrt(re*re+im*im+1e-6);
+      }
+    }
+  }
+  return tensor(data,transposed?[1,count,513]:[1,513,count]);
 }
-async function reference(spec){
-  const n=spec.dims[2], frames=new Float32Array(n*513);
-  for(let j=0;j<513;j++)for(let i=0;i<n;i++)frames[i*513+j]=spec.data[j*n+i];
+async function reference(spec,transposed=false){
+  if(transposed)return (await run('reference',{frames:spec})).embedding.data;
+  const n=spec.dims[2], frames=new Float32Array(n*513), src=spec.data;
+  for(let j=0;j<513;j++)for(let i=0;i<n;i++)frames[i*513+j]=src[j*n+i];
   return (await run('reference',{frames:tensor(frames,[1,n,513])})).embedding.data;
 }
 async function profile(pcm){
@@ -38,7 +62,7 @@ async function profile(pcm){
   const levels=[];
   for(let i=0;i+2205<=pcm.length;i+=2205){
     let power=0;
-    for(let j=i;j<i+2205;j++){power+=pcm[j]**2;if(Math.abs(pcm[j])>.995)clipped++}
+    for(let j=i;j<i+2205;j++){const v=pcm[j];power+=v*v;if(v>.995||v<-.995)clipped++}
     levels.push(Math.sqrt(power/2205));
   }
   levels.sort((a,b)=>a-b);
@@ -49,13 +73,16 @@ async function profile(pcm){
   let count=0;
   for(let i=0;i+4*rate<=pcm.length;i+=5*rate){
     const chunk=pcm.subarray(i,i+5*rate);
-    if(!chunk.some(x=>Math.abs(x)>loud))continue;
-    const v=await reference(spectrogram(chunk));
+    let active=false;
+    for(let j=0;j<chunk.length;j++){const v=chunk[j];if(v>loud||v<-loud){active=true;break}}
+    if(!active)continue;
+    const v=await reference(spectrogram(chunk,true),true);
     for(let k=0;k<256;k++)embedding[k]+=v[k];
     count++;
   }
   if(!count)throw Error('No usable voice detected.');
-  return embedding.map(x=>x/count);
+  for(let k=0;k<256;k++)embedding[k]/=count;
+  return embedding;
 }
 async function speak(line,vocab,opt){
   const ids=[...line].map(c=>vocab[c]);
@@ -68,9 +95,12 @@ async function speak(line,vocab,opt){
   const repeats=durationFrames(duration.data,line,opt);
   const n=repeats.reduce((a,b)=>a+b,0);
   if(!Number.isFinite(n)||n>1800)throw Error('Split this sentence into shorter lines.');
-  const buf=new Float32Array(n*512);
+  const buf=new Float32Array(n*512),feat=features.data;
   let off=0;
-  repeats.forEach((r,i)=>{while(r--){buf.set(features.data.subarray(i*512,i*512+512),off);off+=512}});
+  for(let i=0;i<repeats.length;i++){
+    const slice=feat.subarray(i*512,i*512+512);
+    for(let r=repeats[i];r>0;r--){buf.set(slice,off);off+=512}
+  }
   const {mel}=await run('decode',{frames:tensor(buf,[1,n,512])});
   let audio=(await run('vocoder',{mel})).audio.data;
   if(opt.target){

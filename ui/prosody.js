@@ -26,23 +26,31 @@ function durationFrames(duration,line,opt){
   });
 }
 function finishAudio(audio,volume,natural){
+  const len=audio.length;
   let peak=0,energy=0,count=0;
-  for(const v of audio){
-    peak=Math.max(peak,Math.abs(v));
-    if(Math.abs(v)>.008){energy+=v*v;count++}
+  for(let i=0;i<len;i++){
+    const v=audio[i],a=v<0?-v:v;
+    if(a>peak)peak=a;
+    if(a>.008){energy+=v*v;count++}
   }
   if(!Number.isFinite(peak)||peak<=.001)throw Error('No speech generated. Check pronunciation.');
-  const gain=natural?Math.min(.14/Math.sqrt(energy/Math.max(count,1)||.01),.98/peak):.9155/peak;
-  const edge=Math.min(176,Math.floor(audio.length/3));
-  return Int16Array.from(audio,(v,i)=>{
-    let value=v*gain*volume;
+  const scale=(natural?Math.min(.14/Math.sqrt(energy/Math.max(count,1)||.01),.98/peak):.9155/peak)*volume;
+  const edgeIn=Math.min(176,Math.floor(len/3)),edgeOut=Math.min(550,Math.floor(len/3)),tail=len-edgeOut;
+  const out=new Int16Array(len);
+  for(let i=0;i<len;i++){
+    let value=audio[i]*scale;
     if(natural){
-      const ramp=Math.min(i,audio.length-i-1,edge)/edge;
-      value*=.5-.5*Math.cos(Math.PI*ramp);
-      if(Math.abs(value)>.9)value=Math.sign(value)*(.9+.099*Math.tanh((Math.abs(value)-.9)/.099));
+      if(edgeIn>0&&i<edgeIn){
+        value*=.5-.5*Math.cos(Math.PI*i/edgeIn);
+      }else if(edgeOut>0&&i>=tail){
+        value*=.5-.5*Math.cos(Math.PI*(len-i-1)/edgeOut);
+      }
+      const a=value<0?-value:value;
+      if(a>.9)value=(value<0?-1:1)*(.9+.099*Math.tanh((a-.9)/.099));
     }
-    return Math.round(clampValue(-1,value,1)*32767);
-  });
+    out[i]=Math.round(clampValue(-1,value,1)*32767);
+  }
+  return out;
 }
 
 // The predictor returns a standardized pitch, which can be negative. The encoder
@@ -52,11 +60,27 @@ function pitchCurve(line,opt){
   const curve=new Float32Array(line.length).fill(base);
   if(!opt.natural||line.length<4)return curve;
   const ending=line.at(-1);
-  const change=ending==='?'?.19:ending==='!'?.09:ending==='.'?-.035:0;
-  const start=Math.max(0,line.length-7);
-  for(let i=start;i<line.length;i++){
-    const t=(i-start)/(line.length-1-start);
-    curve[i]+=change*(.5-.5*Math.cos(Math.PI*t));
+  // Gentle declination across longer declarative lines prevents monotone delivery.
+  if(line.length>=12&&ending!=='?'&&ending!=='!'){
+    const span=line.length-1;
+    for(let i=0;i<line.length;i++)curve[i]+=.02*Math.cos(Math.PI*i/span);
+  }
+  // Subtle continuation lift before internal commas or semicolons.
+  for(let i=3;i<line.length-1;i++){
+    if(line[i]===','||line[i]===';'){
+      for(let j=i-3;j<i;j++){
+        const t=(j-(i-3))/2;
+        curve[j]+=.04*(.5-.5*Math.cos(Math.PI*t));
+      }
+    }
+  }
+  const change=ending==='?'?.19:ending==='!'?.09:(ending===','||ending===';')?.055:ending==='.'?-.035:0;
+  if(change){
+    const start=Math.max(0,line.length-7);
+    for(let i=start;i<line.length;i++){
+      const t=(i-start)/(line.length-1-start);
+      curve[i]+=change*(.5-.5*Math.cos(Math.PI*t));
+    }
   }
   return curve;
 }

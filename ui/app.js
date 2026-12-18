@@ -2,7 +2,8 @@
 const $=id=>document.getElementById(id), statusMsg=s=>$('message').textContent=s;
 const demo='ꯈꯨꯔꯨꯝꯖꯔꯤ꯫ ꯑꯩ ꯃꯅꯤꯄꯨꯔꯗꯥ ꯂꯩ꯫';
 let db,key,worker,track,trackName,clip,recorder,active=false;
-let profiles=[],projects=[],dict=JSON.parse(localStorage.dict||'{}');
+function safeJson(raw,fallback){try{const v=JSON.parse(raw);return v&&typeof v==='object'&&Array.isArray(v)===Array.isArray(fallback)?v:fallback}catch{return fallback}}
+let profiles=[],projects=[],dict=safeJson(localStorage.dict,{});
 const settings={speed:['Speed',.65,1.45,.05,1],pitch:['Pitch',.8,1.2,.05,1],volume:['Volume',.1,1.2,.05,.9],pause:['Pause (ms)',0,1200,50,300]};
 function tab(name){
   if(!canNavigate(name))return;
@@ -133,7 +134,7 @@ function busy(on){
   for(const node of document.querySelectorAll('nav,section'))node.inert=on;
   $('cancel').hidden=!on;$('person').disabled=on;$('manage').disabled=on;
 }
-function job(data,chunk){
+function job(data,chunk,transfer){
   return new Promise((resolve,reject)=>{
     if(active)return reject(Error('A job is already running.'));
     releaseASR();busy(true);statusMsg('Preparing audio…');
@@ -147,8 +148,22 @@ function job(data,chunk){
       if(r.chunk)return chunk(r.chunk);
       busy(false);statusMsg('');resolve(r);
     };
-    try{worker.postMessage(data)}catch(e){stop(e.message)}
+    try{worker.postMessage(data,transfer||[])}catch(e){stop(e.message)}
   });
+}
+function pauseBuffer(samples,natural){
+  const buf=new Int16Array(samples);
+  if(!natural||samples<64)return buf;
+  let s=0x9e3779b9,lp=0;
+  const fade=Math.min(220,samples>>2);
+  for(let i=0;i<samples;i++){
+    s=(Math.imul(s,1664525)+1013904223)>>>0;
+    const white=(s/2147483648)-1;
+    lp=lp*.82+white*.18;
+    const env=i<fade?i/fade:i>=samples-fade?(samples-1-i)/fade:1;
+    buf[i]=Math.round(lp*14*env);
+  }
+  return buf;
 }
 $('generate').onclick=async()=>{
   const lines=segments(prepare($('text').value,{...dict,...learned.pronounce})),voice=$('voice').value,opts=options();
@@ -163,7 +178,7 @@ $('generate').onclick=async()=>{
   let length=0;
   await job({...opts,lines,target},x=>{
     if(index){
-      const pause=new Int16Array(Math.round(22.05*pauseMs(lines[index-1],opts)));
+      const pause=pauseBuffer(Math.round(22.05*pauseMs(lines[index-1],opts)),opts.natural);
       chunks.push(pause);length+=pause.length;
     }
     index++;
@@ -183,15 +198,24 @@ function wav(pcm){
   return new Blob([h,pcm],{type:'audio/wav'});
 }
 function show(pcm,name){
-  markRendered(pcm);track=pcm;trackName=name;$('track').textContent=name;$('player').hidden=false;
-  URL.revokeObjectURL($('play').src);$('play').src=URL.createObjectURL(wav(pcm));
+  const blob=wav(pcm);
+  markRendered(pcm,blob);track=pcm;trackName=name;$('track').textContent=name;$('player').hidden=false;
+  URL.revokeObjectURL($('play').src);$('play').src=URL.createObjectURL(blob);
   const ctx=document.querySelector('canvas').getContext('2d');
   ctx.clearRect(0,0,1200,90);ctx.fillStyle='#acffd9';
+  const len=pcm.length;
   for(let i=0;i<1200;i+=4){
-    let height=1;
-    for(let j=Math.floor(i*pcm.length/1200);j<(i+4)*pcm.length/1200;j++)height=Math.max(height,Math.abs(pcm[j])/730);
+    const start=Math.floor(i*len/1200),end=Math.min(len,Math.ceil((i+4)*len/1200));
+    let peak=730;
+    for(let j=start;j<end;j++){const v=pcm[j],a=v<0?-v:v;if(a>peak)peak=a}
+    const height=peak/730;
     ctx.fillRect(i,45-height,2,2*height);
   }
+}
+function toBase64(bytes){
+  let s='';
+  for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(s);
 }
 async function saveAudio(blob,ext,title=trackName){
   if(ext==="mp3"||ext==="wav")await rememberOutput(blob);
@@ -201,7 +225,7 @@ async function saveAudio(blob,ext,title=trackName){
     try{
       for(let i=0;i<blob.size;i+=32768){
         const b=new Uint8Array(await blob.slice(i,i+32768).arrayBuffer());
-        MayekFiles.append(btoa(String.fromCharCode(...b)));
+        MayekFiles.append(toBase64(b));
       }
       MayekFiles.finish(name);
     }catch(e){MayekFiles.abort();throw e}
@@ -264,8 +288,12 @@ $('create').onclick=async()=>{
   if(recorder?.state==='recording')return statusMsg('Stop recording first.');
   if(clip.size>50000000)return statusMsg('Choose a shorter clip under 50 MB.');
   const ctx=new OfflineAudioContext(1,1,22050),audio=await ctx.decodeAudioData(await clip.arrayBuffer());
-  const pcm=audio.getChannelData(0);
-  const {embedding}=await job({pcm});
+  const pcm=new Float32Array(audio.getChannelData(0));
+  for(let k=1;k<audio.numberOfChannels;k++){
+    const other=audio.getChannelData(k);
+    for(let i=0;i<pcm.length;i++)pcm[i]+=(other[i]-pcm[i])/(k+1);
+  }
+  const {embedding}=await job({pcm},null,[pcm.buffer]);
   if(!$('consent').checked)return statusMsg('Voice profile discarded.');
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,embedding);
@@ -274,7 +302,7 @@ $('create').onclick=async()=>{
   review(null);$('consent').checked=false;$('name').value='';
   refresh();await changePerson(p.id);$('voice').value=p.id;changed();tab('studio');statusMsg('Voice selected. Generate a sample to preview it.');
 };
-window.addEventListener('unhandledrejection',e=>statusMsg(e.reason.message));
+window.addEventListener('unhandledrejection',e=>statusMsg(e.reason?.message||String(e.reason||'Unexpected error')));
 async function init(){
   const request=indexedDB.open('mayek-voice',1);
   request.onupgradeneeded=()=>request.result.createObjectStore('local');

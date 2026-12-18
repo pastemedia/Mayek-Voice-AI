@@ -7,8 +7,10 @@ app.commandLine.appendSwitch('disable-background-networking');
 app.whenReady().then(()=>{
   protocol.handle('https',async req=>{
     const url=new URL(req.url);
-    if(url.origin!==origin||!/^\/[a-zA-Z0-9._-]+$/.test(url.pathname))return new Response('',{status:403});
-    const result=await net.fetch(pathToFileURL(path.join(__dirname,'web',url.pathname.slice(1))).href);
+    if(url.origin!==origin||!/^\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(url.pathname))return new Response('',{status:403});
+    let result;
+    try{result=await net.fetch(pathToFileURL(path.join(__dirname,'web',url.pathname.slice(1))).href)}
+    catch{return new Response('',{status:404})}
     if(!/\.(html|js|mjs)$/.test(url.pathname))return result;
     const headers=new Headers(result.headers);
     headers.set('Cross-Origin-Opener-Policy','same-origin');

@@ -176,9 +176,12 @@ $('teach').onclick=async()=>{
   const events=rows.filter(c=>cueText(c).trim()&&c.reviewed?.[view]!==cueText(c).trim());
   if(!events.length)return progress('No new reviews.');
   if(!confirm('Confirm '+events.length+' reviewed lines for this speaker? Exact phrase corrections will be remembered.'))return;
-  await modify([...personal().events,...events.map(c=>({type:'review',from:renderScript(c.raw,view),phraseFrom:adaptedScript(c.raw,view),shown:shownIn(c,view),to:cueText(c).trim()}))]);
-  for(const c of events){c.reviewed??={};c.reviewed[view]=cueText(c).trim()}
-  progress('Review recorded. Undo individual changes in MayekLearn.');
+  $('teach').disabled=true;
+  try{
+    await modify([...personal().events,...events.map(c=>({type:'review',from:renderScript(c.raw,view),phraseFrom:adaptedScript(c.raw,view),shown:shownIn(c,view),to:cueText(c).trim()}))]);
+    for(const c of events){c.reviewed??={};c.reviewed[view]=cueText(c).trim()}
+    progress('Review recorded. Undo individual changes in MayekLearn.');
+  }finally{$('teach').disabled=personal().paused||docOwner!==personId}
 };
 $('toStudio').onclick=()=>{
   if($('text').value.trim()&&!confirm('Replace the current Studio text?'))return;
@@ -204,14 +207,14 @@ async function digest(blob){
   const hash=await crypto.subtle.digest('SHA-256',bytes);
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
-async function markRendered(pcm){
+async function markRendered(pcm,blob){
   if(pcm.byteLength>64000000)return;
-  await rememberOutput(wav(pcm));
+  await rememberOutput(blob??wav(pcm));
 }
 async function rememberOutput(blob){
   const id=await digest(blob);
-  const hashes=JSON.parse(localStorage.outputHashes||'[]');
-  localStorage.outputHashes=JSON.stringify([...new Set([id,...hashes])].slice(0,200));
+  const hashes=safeJson(localStorage.outputHashes,[]);
+  try{localStorage.outputHashes=JSON.stringify([...new Set([id,...hashes])].slice(0,200))}catch{}
 }
 function lock(on){
   for(const id of ['person','manage','upload','natural','refine','script','teach','saveText','toStudio','txtOut','srt','copyText'])$(id).disabled=on;
@@ -363,7 +366,7 @@ async function start(file){
       if(file.size>256*1024**2)throw Error('Use a file under 256 MB.');
       const bytes=await file.arrayBuffer();
       if(session!==s)return;
-      if(s.learn&&JSON.parse(localStorage.outputHashes||'[]').includes(await digest(bytes))){
+      if(s.learn&&safeJson(localStorage.outputHashes,[]).includes(await digest(bytes))){
         s.blocked=true;s.learn=false;s.anchor=null;
       }
       if(session!==s)return;
@@ -386,7 +389,8 @@ async function start(file){
         s.detector.push(data);
         if(s.detector.pos>=1800000)stopLive();
       };
-      input.getAudioTracks()[0].onended=stopLive;
+      const firstTrack=input.getAudioTracks()[0];
+      if(firstTrack)firstTrack.onended=stopLive;
       ctx.createMediaStreamSource(input).connect(node).connect(ctx.destination);
       $('dictate').disabled=false;$('dictate').textContent='■ Stop dictation';
       progress('Listening…');

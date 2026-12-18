@@ -7,16 +7,17 @@ function decode(logits,frames) {
   const alternatives=[];
   for(let t=0;t<frames;t++){
     const offset=t*257;
-    let first=256,second=0;
+    let first=256,second=0,firstVal=logits[offset+256],secondVal=logits[offset];
     for(let k=0;k<256;k++){
-      if(logits[offset+k]>logits[offset+first]){second=first;first=k}
-      else if(k!==first&&logits[offset+k]>logits[offset+second])second=k;
+      const v=logits[offset+k];
+      if(v>firstVal){second=first;secondVal=firstVal;first=k;firstVal=v}
+      else if(k!==first&&v>secondVal){second=k;secondVal=v}
     }
     if(first!==prev&&first!==256&&first!==0){
-      const gap=logits[offset+first]-logits[offset+second];
+      const gap=firstVal-secondVal;
       if(second!==256&&second!==0&&gap<1.25)
         alternatives.push({pos:text.length,from:pieces[first],to:pieces[second]});
-      text+=pieces[first];sum+=Math.exp(logits[offset+first]);tokens++;
+      text+=pieces[first];sum+=Math.exp(firstVal);tokens++;
     }
     prev=first;
   }
@@ -29,16 +30,19 @@ function measure(pcm){
   const levels=[],pitches=[];
   for(let i=0;i+640<=pcm.length;i+=640){
     let energy=0;
-    for(let j=i;j<i+640;j++){energy+=pcm[j]**2;if(Math.abs(pcm[j])>.99)clipped++}
+    for(let j=i;j<i+640;j++){const v=pcm[j];energy+=v*v;if(v>.99||v<-.99)clipped++}
     levels.push(Math.sqrt(energy/640));
     if(energy<.1)continue;
     let best=.65,lag=0;
     for(let d=45;d<=222;d+=2){
       let dot=0,den=0;
       for(let j=i;j<i+400;j+=3){
-        const a=pcm[j],b=pcm[j+d];dot+=2*a*b;den+=a*a+b*b;
+        const a=pcm[j],b=pcm[j+d];dot+=a*b;den+=a*a+b*b;
       }
-      if(dot/den>best+.015){best=dot/den;lag=d}
+      if(den>0){
+        const r=2*dot/den;
+        if(r>best+.015){best=r;lag=d}
+      }
     }
     if(lag)pitches.push(16000/lag);
   }
@@ -55,7 +59,7 @@ async function identity(pcm){
     const t=i*16000/22050,j=Math.floor(t);
     sample[i]=pcm[j]+((pcm[j+1]??pcm[j])-pcm[j])*(t-j);
   }
-  return reference(spectrogram(sample));
+  return reference(spectrogram(sample,true),true);
 }
 self.onmessage=async({data:{pcm,adapt}})=>{
   try{

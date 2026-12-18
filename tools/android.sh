@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 export PATH="$JAVA_HOME/bin:$BUILD_TOOLS:$PATH"
+rm -rf build/classes build/dex
 mkdir -p build/{classes,dex} dist
 javac --release 8 -classpath "$ANDROID_JAR" -d build/classes android/MainActivity.java
 d8 --min-api 26 --lib "$ANDROID_JAR" --output build/dex $(find build/classes -name '*.class')

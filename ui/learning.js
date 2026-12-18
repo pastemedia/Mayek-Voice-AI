@@ -1,15 +1,18 @@
 'use strict';
+let ML_CONS;
+const ML_SIGNS={'ꯣ':'o','ꯤ':'i','ꯥ':'aa','ꯦ':'e','ꯧ':'ou','ꯨ':'u','ꯩ':'ei','꯭':''};
+const ML_FINALS={'ꯛ':'k','ꯜ':'l','ꯝ':'m','ꯞ':'p','ꯟ':'n','ꯠ':'t','ꯡ':'ng','ꯢ':'i','ꯏ':'i','ꯎ':'u','ꯪ':'ng','꯫':'.','꯬':'.'};
 function mayekLatin(text){
-  const cons=Object.fromEntries(L_CONS.map(([s,c])=>[c,s]));
-  Object.assign(cons,{'ꯆ':'ch','ꯁ':'s','ꯖ':'j','ꯐ':'ph','ꯚ':'bh','ꯉ':'ng','ꯑ':''});
-  const signs={'ꯣ':'o','ꯤ':'i','ꯥ':'aa','ꯦ':'e','ꯧ':'ou','ꯨ':'u','ꯩ':'ei','꯭':''};
-  const finals={'ꯛ':'k','ꯜ':'l','ꯝ':'m','ꯞ':'p','ꯟ':'n','ꯠ':'t','ꯡ':'ng','ꯢ':'i','ꯏ':'i','ꯎ':'u','ꯪ':'ng','꯫':'.','꯬':'.'};
+  if(!ML_CONS){
+    ML_CONS=Object.fromEntries(L_CONS.map(([s,c])=>[c,s]));
+    Object.assign(ML_CONS,{'ꯆ':'ch','ꯁ':'s','ꯖ':'j','ꯐ':'ph','ꯚ':'bh','ꯉ':'ng','ꯑ':''});
+  }
   let s='';
   for(let i=0;i<text.length;i++){
     const c=text[i],n=text[i+1];
-    if(c in cons)s+=cons[c]+(n in signs?signs[text[++i]]:c==='ꯔ'&&!/[ꯀ-꯭]/.test(n||'')?'':'a');
+    if(c in ML_CONS)s+=ML_CONS[c]+(n in ML_SIGNS?ML_SIGNS[text[++i]]:c==='ꯔ'&&!/[ꯀ-꯭]/.test(n||'')?'':'a');
     else if(c>='꯰'&&c<='꯹')s+=c.charCodeAt(0)-0xabf0;
-    else s+=finals[c]??signs[c]??c;
+    else s+=ML_FINALS[c]??ML_SIGNS[c]??c;
   }
   return s;
 }
@@ -21,7 +24,11 @@ function renderScript(s,script){
   }):s;
 }
 function stamp(ms,srt=false){
-  return new Date(Math.round(ms)).toISOString().slice(11,srt?23:19).replace('.',',');
+  const total=Math.max(0,Math.round(Number.isFinite(ms)?ms:0));
+  const h=String(Math.floor(total/3600000)).padStart(2,'0');
+  const m=String(Math.floor(total/60000)%60).padStart(2,'0');
+  const s=String(Math.floor(total/1000)%60).padStart(2,'0');
+  return srt?h+':'+m+':'+s+','+String(total%1000).padStart(3,'0'):h+':'+m+':'+s;
 }
 function subtitle(cues){
   return cues.filter(c=>c.text.trim()).map((c,i)=>[i+1,stamp(c.start,true)+' --> '+stamp(c.end,true),c.text.trim().replace(/\n+/g,' ')].join('\n')).join('\n\n')+'\n';
@@ -99,9 +106,10 @@ function adaptVoice(original,settings,history){
   return average(original,v,.6);
 }
 // Fixed 20 ms frames. Prefer a quiet boundary before a hard split in continuous speech.
+const EMPTY_F32=new Float32Array(0);
 class PhraseDetector{
   constructor(emit){
-    this.emit=emit;this.frames=[];this.pos=0;this.quiet=0;this.voice=0;this.rest=new Float32Array();
+    this.emit=emit;this.frames=[];this.pos=0;this.quiet=0;this.voice=0;this.rest=EMPTY_F32;
   }
   push(input){
     let data=input;
@@ -124,16 +132,20 @@ class PhraseDetector{
         this.flush(cut+1);
       }
     }
-    this.rest=data.slice(i);
+    this.rest=i<data.length?data.slice(i):EMPTY_F32;
   }
   flush(n=this.frames.length){
     const start=this.pos-this.frames.length*20;
     const part=this.frames.splice(0,n);
-    if(part.filter(f=>f.rms>.007).length>=8){
+    let voiced=0;
+    for(let i=0;i<part.length;i++)if(part[i].rms>.007)voiced++;
+    if(voiced>=8){
       const pcm=new Float32Array(n*320);
-      part.forEach((f,i)=>pcm.set(f.frame,i*320));
+      for(let i=0;i<n;i++)pcm.set(part[i].frame,i*320);
       this.emit({start,end:start+n*20,pcm});
     }
-    this.voice=this.frames.filter(f=>f.rms>.007).length;this.quiet=0;
+    let rem=0;
+    for(let i=0;i<this.frames.length;i++)if(this.frames[i].rms>.007)rem++;
+    this.voice=rem;this.quiet=0;
   }
 }

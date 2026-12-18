@@ -5,6 +5,7 @@ unzip -oq "$ELECTRON_ZIP" -d build/windows
 mv build/windows/electron.exe build/windows/MayekVoice.exe
 mkdir -p build/windows/resources/app
 cp windows/{main.js,package.json} build/windows/resources/app/
+rm -rf build/windows/resources/app/web
 cp -r build/web build/windows/resources/app/
 python - <<'PY'
 from pathlib import Path

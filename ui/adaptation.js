@@ -1,8 +1,9 @@
 'use strict';
 // Keep spelling evidence separate from the recognizer's original text.
+const SPELL_WINDOWS=[[0,0],[1,0],[0,1],[1,1],[2,0],[0,2],[2,1],[1,2],[2,2],[3,1],[1,3]];
 function spellingKeys(word,i) {
   const w='^'+word+'$', keys=[];
-  for(const [l,r] of [[0,0],[1,0],[0,1],[1,1],[2,0],[0,2],[2,1],[1,2],[2,2],[3,1],[1,3]]){
+  for(const [l,r] of SPELL_WINDOWS){
     if(i+1>=l&&i+1+r<w.length)keys.push(l+':'+w.slice(i+1-l,i+2+r));
   }
   return keys;
@@ -10,12 +11,17 @@ function spellingKeys(word,i) {
 function spellWord(w,model){
   if(!model||!w)return w;
   if(model.lexicon[w])return model.lexicon[w];
+  const padded='^'+w+'$', rules=model.rules, len=padded.length;
   let out='';
   for(let i=0;i<w.length;i++){
     let score=-1,value=w[i];
-    for(const k of spellingKeys(w,i)){
-      const rule=model.rules[k];
-      if(rule&&rule[1]>score){score=rule[1];value=rule[0]}
+    const p=i+1;
+    for(let j=0;j<SPELL_WINDOWS.length;j++){
+      const l=SPELL_WINDOWS[j][0],r=SPELL_WINDOWS[j][1];
+      if(p>=l&&p+r<len){
+        const rule=rules[l+':'+padded.slice(p-l,p+1+r)];
+        if(rule&&rule[1]>score){score=rule[1];value=rule[0]}
+      }
     }
     out+=value;
   }

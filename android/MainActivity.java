@@ -100,9 +100,11 @@ public final class MainActivity extends Activity {
             catch(IOException failure){abort();throw failure;}
         }
         @JavascriptInterface public synchronized void append(String data)throws IOException{
+            if(output==null)throw new IOException("Export not started");
             output.write(Base64.decode(data,Base64.NO_WRAP));
         }
         @JavascriptInterface public synchronized void finish(String name)throws IOException{
+            if(output==null)throw new IOException("Export not started");
             output.close();output=null;
             Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(ext.equals("wav")?"audio/wav":ext.equals("mp3")?"audio/mpeg":ext.equals("srt")?"application/x-subrip":"text/plain").putExtra(Intent.EXTRA_TITLE,name+"."+ext);
