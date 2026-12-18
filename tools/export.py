@@ -17,6 +17,7 @@ def export(net,name,inputs,outputs,dynamic):
     torch.onnx.export(net.eval(),tuple(inputs.values()),str(out/(name+'.onnx')),**kw)
 
 def clone(folder):
+    if not hasattr(torch.jit,'script'):torch.jit.script=lambda fn:fn
     from openvoice.models import SynthesizerTrn
     m=SynthesizerTrn(0,513,n_speakers=0,**json.loads((folder/'config.json').read_text())['model'])
     data=torch.load(folder/'checkpoint.pth',map_location='cpu',weights_only=True)
