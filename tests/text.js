@@ -1,0 +1,16 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const api=vm.runInNewContext(['ui/script.js','ui/learning.js','ui/fit.js','ui/adaptation.js','ui/normalize.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n')+'\n;({prepare,segments,mayekToBengali})');
+const prep=t=>api.prepare(t,{});
+assert.equal(prep('ꯃꯅꯤꯄꯨꯔ'),'মণিপুর');
+assert.equal(prep('মণিপুর'),'মণিপুর');
+assert.equal(api.prepare('XYZ',{XYZ:'ꯃꯅꯤꯄꯨꯔ'}),'মণিপুর');
+assert.equal(prep('꯱꯲'),prep('12'));
+assert.equal(prep('১২'),prep('12'));
+assert.throws(()=>api.segments('a'.repeat(101)));
+assert.equal(api.segments('a. '.repeat(200)).length,200);
+const corpus=fs.readFileSync('tests/corpus.txt','utf8').trim().split('\n');
+const vocab=require('../assets/tokens.json');
+const samples=corpus.map((s,i)=>prep(i%2?s:api.mayekToBengali(s)));
+samples.push(...['khurumjari','ei manipurda lei','nang kamdouri','ei lairik pari'].map(prep));
+for(const s of samples)assert.ok([...s].every(c=>c in vocab),s);
+console.log(JSON.stringify(samples));

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src blob:; object-src 'none'; base-uri 'none'">
+<title>Mayek Voice</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#acffd9"/><path d="M10 20v5m6-11v16m6-22v28m6-21v14m6-10v6" stroke="#143735" stroke-width="3" stroke-linecap="round"/></svg>Mayek Voice</div><small>● &nbsp; Offline</small></header>
+<nav><button data-tab="home">Home</button><button data-tab="studio">Voice Studio</button><button data-tab="listen">Listen</button><button data-tab="transcribe">Transcribe</button><button data-tab="clone">Clone Voice</button><button data-tab="voices">My Voices</button><button data-tab="learn">MayekLearn</button><button data-tab="library">Library</button></nav>
+<dialog id="nameDialog"><form method="dialog"><label><span id="question"></span><input id="answer" maxlength="48" autofocus></label>
+<button value="ok" class="primary">Save</button> <button value="cancel">Cancel</button></form></dialog>
+<main>
+<div class="profilebar"><label>Speaker <select id="person" aria-label="Active speaker"></select></label><button id="manage" data-tab="learn">Learning settings</button></div>
+<section id="listen" hidden><h1>Listen</h1><article>
+<p>Speak Manipuri. Pause between phrases to see the next line. Text may trail your voice while the device catches up.</p>
+<button class="primary" id="dictate">● Start dictation</button>
+</article></section>
+<section id="transcribe" hidden><h1>Transcribe</h1><article>
+<p>Choose a recording in WAV, MP3 or another format supported on this device. For long recordings use sections up to 30 minutes.</p>
+<label class="button primary">Choose audio<input type="file" id="upload" accept="audio/*" hidden></label>
+</article></section>
+<div id="desk" hidden>
+<article>
+<label class="check"><input type="checkbox" id="natural"> This is authorized, single-speaker human speech. Use clear phrases to personalize this speaker.</label>
+<label class="check" id="linkConsent" hidden><input type="checkbox" id="refine"> I have permission to refine this cloned voice with these recordings.</label>
+<small id="progress" role="status"></small><button id="abort" hidden>Cancel</button>
+<div id="editor" hidden>
+<div class="row"><input id="docName" aria-label="Transcript title" maxlength="80" value="My transcript">
+<select id="script" aria-label="Transcript script"><option value="mayek">Meitei Mayek</option><option value="bengali">Bengali script</option><option value="latin">Phonetic Latin</option></select></div>
+<p>Review each line before teaching. Mayek keeps the original recognition for comparison. Alternate scripts are approximate.</p>
+<div id="cues"></div>
+<div class="buttons"><button id="teach">Confirm reviewed text</button><button id="toStudio">Send to Studio</button><button id="copyText">Copy</button><button id="saveText">Save transcript</button><button id="txtOut">Export TXT</button><button id="srt">Export SRT</button></div>
+</div></article></div>
+<section id="learn" hidden><h1>MayekLearn</h1><article>
+<div class="buttons"><button id="newPerson">Add speaker</button><button id="removePerson">Remove speaker</button><button id="toggleLearn"></button></div>
+<p>Learning stays on this device. Start a session and mark authorized human speech to learn automatically. Leave it unchecked for meetings, music or synthetic speech. A repeated word can help choose between close alternatives. Reviews teach exact phrases. Two consistent reviews can teach the same word in other phrases. Select a cloned speaker to refine its voice.</p>
+<div id="metrics"></div><details><summary>Personal vocabulary</summary><p id="vocabulary"></p></details>
+<h2>Preferred pronunciation</h2><p>Teach this speaker a name or phrase for Voice Studio.</p>
+<div class="row"><input id="written" placeholder="Written form"><input id="spoken" placeholder="Read as"><button id="reading">Teach</button></div>
+<h2>Learning history</h2><div class="buttons"><button id="restore">Restore original voice</button><button id="reset">Reset learning</button></div>
+<div id="events"></div>
+</article></section>
+<section id="home" hidden><article class="hero"><small>MANIPURI &nbsp; / &nbsp; ꯃꯩꯇꯩꯂꯣꯟ</small><h1>Give your words<br>a voice.</h1><p>Write in Meitei Mayek, Bengali script or phonetic Latin.</p><button class="primary" id="new">New narration &nbsp; →</button> <button data-tab="clone">Clone a voice</button></article><h2>Recent projects</h2><div id="recent"></div></section>
+<section id="studio"><h1>Voice Studio</h1><div class="grid"><article>
+<div class="row"><input id="title" aria-label="Project title" value="Untitled narration" maxlength="80"><label class="button">Import TXT<input type="file" accept=".txt,text/plain" id="txt" hidden></label></div>
+<textarea id="text" placeholder="Enter Manipuri text…" aria-label="Narration" spellcheck="false"></textarea>
+<div class="row"><small id="count"></small><button id="sample">Try a sample</button></div>
+<details><summary>Pronunciation & dictionary</summary><p id="normalized"></p><p>Numbers are read digit by digit. Add custom readings for dates, names and abbreviations.</p><input id="word" placeholder="Written form"><input id="say" placeholder="Say as"><button id="add">Add</button><div id="rules"></div></details>
+</article><article><label>Voice<select id="voice"></select></label>
+<label class="check"><input type="checkbox" id="naturalRead" checked> Natural phrasing</label>
+<small>Adjust pace, emphasis and pauses to match the sentence.</small>
+<div id="sliders"></div><button class="primary full" id="generate">▶ &nbsp; Generate speech</button>
+<button id="save" class="full">Save project</button></article></div>
+</section>
+<section id="clone" hidden><h1>Clone Voice</h1><article><h2>Make a voice profile</h2>
+<p>Read naturally for 30–60 seconds in a quiet room. Use one speaker, with no music. Your recording stays on this device. Only the encrypted voice profile is saved.</p>
+<label><input type="checkbox" id="consent"> I own this voice or have the speaker’s permission to clone and use it.</label>
+<p><button id="record">● Record</button> <label class="button">Import audio<input type="file" accept="audio/*" id="audio" hidden></label></p>
+<audio controls id="review" hidden></audio><input id="name" placeholder="Voice name" maxlength="48">
+<label>Base voice<select id="base"><option value="0">Female</option><option value="1">Male</option></select></label>
+<p>Choose the closer pitch for best results. Conversion is experimental and may change pronunciation.</p>
+<button class="primary" id="create">Create profile</button></article></section>
+<section id="voices" hidden><h1>My Voices</h1><article id="profiles"></article></section>
+<section id="library" hidden><h1>Library</h1><h2>Transcripts</h2><article id="transcripts"></article><h2>Narrations</h2><article id="projects"></article></section>
+<div role="status" id="message"></div><button hidden id="cancel">Cancel</button>
+<article id="player" hidden><div class="row"><b id="track"></b><small>22.05 kHz</small></div>
+<canvas width="1200" height="90"></canvas><audio controls id="play"></audio>
+<button id="wav">Export WAV</button> <button id="mp3">Export MP3</button></article>
+<footer>OMEGA OFFSET PRINTERS &nbsp; · &nbsp; MAYEK VOICE &nbsp; / &nbsp; 0.3 PREVIEW<br>MP3 encoding uses LAME · lame.sourceforge.net</footer>
+</main><script src="script.js"></script><script src="normalize.js"></script><script src="learning.js"></script><script src="fit.js"></script><script src="adaptation.js"></script><script src="prosody.js"></script><script src="app.js"></script><script src="listen.js"></script></body></html>

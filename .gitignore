@@ -1,0 +1,8 @@
+build/
+assets/*.onnx
+node_modules/
+dist/
+*.jks
+__pycache__/
+windows/remove-generated.nsh
+.venv/

@@ -1,0 +1,10 @@
+Mayek Voice 0.3 preview by OMEGA OFFSET PRINTERS
+MayekScript from pastemedia/Manipuri-AI v0.3.0-beta.5 (includes phonetic rules based on meiteilon/meitei-mayek).
+Manipuri FastPitch & HiFi-GAN checkpoints: AI4Bharat/Indic-TTS v1-checkpoints-release, trained using the IIT Madras Indic TTS database.
+Voice conversion and speaker encoder: MyShell OpenVoice V2 (MIT).
+MP3 export uses LAME (https://lame.sourceforge.net), via unmodified separate lamejs 1.2.1, https://github.com/zhuker/lamejs, LGPL.
+See adjacent notices for ONNX Runtime, FFT.js, Noto Sans Meetei Mayek and other components.
+Preview for testing only. Model and voice redistribution rights for commercial release have not been cleared.
+Recognition: AI4Bharat IndicConformer Manipuri, ONNX export by OpenVoiceOS-Model-Exports, MIT-labelled, https://huggingface.co/OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-mni-onnx
+NeMo feature extraction graph from onnx-asr 0.13.0, MIT, see onnx-asr.txt.
+Spelling and timing parameters trained on 500 recordings from SPRINGLab/IndicTTS_Manipuri (https://huggingface.co/datasets/SPRINGLab/IndicTTS_Manipuri). Commercial and redistribution rights remain unverified. Private evaluation only.

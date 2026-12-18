@@ -1,0 +1,1 @@
+{"name":"mayek-voice","version":"0.3.0","private":true,"dependencies":{"onnxruntime-web":"1.20.1","fft.js":"4.0.4","lamejs":"1.2.1"},"devDependencies":{"playwright-core":"1.56.1"}}
