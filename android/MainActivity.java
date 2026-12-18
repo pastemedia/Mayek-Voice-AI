@@ -43,8 +43,13 @@ public final class MainActivity extends Activity {
                             file.endsWith(".css")?"text/css":file.endsWith(".html")?"text/html":
                             file.endsWith(".wasm")?"application/wasm":file.endsWith(".json")?"application/json":
                             file.endsWith(".ttf")?"font/ttf":"application/octet-stream";
-                        try{return new WebResourceResponse(type,type.startsWith("text/")?"UTF-8":null,
-                            getAssets().open(file));}catch(IOException ignored){}
+                        try{
+                            java.util.Map<String,String> headers=new java.util.HashMap<>();
+                            headers.put("Cross-Origin-Opener-Policy","same-origin");
+                            headers.put("Cross-Origin-Embedder-Policy","require-corp");
+                            return new WebResourceResponse(type,type.startsWith("text/")?"UTF-8":null,
+                                200,"OK",headers,getAssets().open(file));
+                        }catch(IOException ignored){}
                     }
                 }
                 return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));

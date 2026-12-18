@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src blob:; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; media-src blob:; object-src 'none'; base-uri 'none'">
 <title>Mayek Voice</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><div class="brand"><svg viewBox="0 0 44 44" width="38" height="38" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#acffd9"/><path d="M10 20v5m6-11v16m6-22v28m6-21v14m6-10v6" stroke="#143735" stroke-width="3" stroke-linecap="round"/></svg>Mayek Voice</div><small>● &nbsp; Offline</small></header>
@@ -64,5 +64,5 @@
 <article id="player" hidden><div class="row"><b id="track"></b><small>22.05 kHz</small></div>
 <canvas width="1200" height="90"></canvas><audio controls id="play"></audio>
 <button id="wav">Export WAV</button> <button id="mp3">Export MP3</button></article>
-<footer>OMEGA OFFSET PRINTERS &nbsp; · &nbsp; MAYEK VOICE &nbsp; / &nbsp; 0.3.1 PREVIEW<br>MP3 encoding uses LAME · lame.sourceforge.net</footer>
+<footer>OMEGA OFFSET PRINTERS &nbsp; · &nbsp; MAYEK VOICE &nbsp; / &nbsp; 0.4.0 PREVIEW<br>MP3 encoding uses LAME · lame.sourceforge.net</footer>
 </main><script src="script.js"></script><script src="normalize.js"></script><script src="learning.js"></script><script src="fit.js"></script><script src="adaptation.js"></script><script src="prosody.js"></script><script src="app.js"></script><script src="listen.js"></script></body></html>

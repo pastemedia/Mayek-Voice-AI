@@ -4,7 +4,8 @@ const {_electron}=require('playwright-core');
  try{
  const p=await app.firstWindow();
  p.on('pageerror',e=>console.log(e));p.on('console',m=>console.log(m.text().slice(0,220)));
- await p.waitForSelector('#voice option',{state:'attached'});
+ await p.waitForSelector('#voice option',{state:'attached',timeout:90000});
+ console.log("Shared memory available",await p.evaluate(()=>crossOriginIsolated));
  p.setDefaultTimeout(180000);
  await p.click('nav [data-tab=transcribe]');
  await p.setInputFiles('#upload','build/example0-0.wav');

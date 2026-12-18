@@ -1,10 +1,10 @@
-# Mayek Voice AI 0.3.1 · Offline preview
+# Mayek Voice AI 0.4.0 · Offline preview
 
 ## Install or update
 
-On Android, install **MayekVoice-AI-v0.3.1-Android.apk** over the previous preview. Keep the old app installed to preserve its local storage. This development build requires a current Android System WebView supporting WASM SIMD and AudioWorklet. The only declared Android permission is microphone access.
+On Android, install **MayekVoice-AI-v0.4.0-Android.apk** over the previous preview. Keep the old app installed to preserve its local storage. This development build requires a current Android System WebView supporting WASM SIMD and AudioWorklet. The only declared Android permission is microphone access.
 
-On Windows 10/11 x64, run **MayekVoice-AI-v0.3.1-Windows-Setup.exe** or extract **MayekVoice-AI-v0.3.1-Portable.zip** into its own folder and open **MayekVoice.exe**. Keep the portable folder intact. The preview is unsigned. Use the same Windows user account as before to access existing profiles. Both applications include the recognition and narration models. No separate online service is used.
+On Windows 10/11 x64, run **MayekVoice-AI-v0.4.0-Windows-Setup.exe** or extract **MayekVoice-AI-v0.4.0-Portable.zip** into its own folder and open **MayekVoice.exe**. Keep the portable folder intact. The preview is unsigned. Use the same Windows user account as before to access existing profiles. Both applications include the recognition and narration models. No separate online service is used.
 
 ## Dictate or transcribe
 
@@ -37,3 +37,9 @@ Choose Bengali script to use the new spelling model. It can change names or intr
 **Natural phrasing** starts enabled for new sessions in Studio. It adjusts sentence length, pauses and pitch near punctuation. Use the same text and voice with the option off to compare. Projects from older versions open with it off. Use the dictionary or personal readings to fix pronunciation.
 
 Treat the output as a draft. On two held-out sets of scripted speech the Bengali rendering scored 59.2% and 70.0% word accuracy. Accuracy for other speakers and noisy environments is unknown. See EVALUATION.md before using the app.
+
+## Changes in 0.4.0
+
+The female voice uses updated timing and pitch prediction. Both voices have a corrected pitch control. Listen to saved projects before exporting a new version because regenerating can change their sound. Generated audio already stored in Library stays unchanged.
+
+Reusing a sentence with the same built-in voice, speed, pitch and phrasing can be much faster. Adjusting volume and pauses reuses the waveform too. The temporary cache holds up to 8 MiB in memory and clears when the speech worker closes. It skips cloned voices. Fresh narration can still take longer than playback. Hardware and WebView support determine whether two processing threads are available.

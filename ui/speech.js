@@ -1,6 +1,8 @@
 'use strict';
 importScripts('ort.wasm.min.js','fft.js');
-ort.env.wasm.numThreads=1;
+// WebViews without shared memory retain the single-threaded path.
+ort.env.wasm.numThreads=self.crossOriginIsolated&&typeof SharedArrayBuffer==='function'&&
+  navigator.hardwareConcurrency>=4?2:1;
 ort.env.wasm.wasmPaths=new URL('.',location.href).href;
 const rate=22050, nets={};
 const tensor=(data,dims)=>new ort.Tensor('float32',data,dims);
@@ -57,22 +59,12 @@ async function profile(pcm){
 }
 async function speak(line,vocab,opt){
   const ids=[...line].map(c=>vocab[c]);
-  const encode=pitch=>run('encode',{
+  const pitch=pitchCurve(line,opt);
+  const {features,duration}=await run('encode',{
     tokens:new ort.Tensor('int32',Int32Array.from(ids),[1,ids.length]),
     speaker:new ort.Tensor('int32',Int32Array.of(opt.speaker),[1]),
-    pitch:tensor(Float32Array.of(pitch),[1])
+    pitch:tensor(pitch,[pitch.length])
   });
-  const {features,duration}=await encode(opt.pitch);
-  // Blend pitch-conditioned features through the last syllables, without resampling the waveform.
-  if(opt.natural&&line.length>=4&&/[.?!]$/.test(line)){
-    const factor=line.endsWith('?')?1.055:line.endsWith('!')?1.025:.97;
-    const alt=(await encode(opt.pitch*factor)).features.data;
-    const start=Math.max(0,line.length-7);
-    for(let j=start;j<line.length;j++){
-      const weight=.5-.5*Math.cos(Math.PI*(j-start)/(line.length-start-1));
-      for(let k=j*512;k<(j+1)*512;k++)features.data[k]+=weight*(alt[k]-features.data[k]);
-    }
-  }
   const repeats=durationFrames(duration.data,line,opt);
   const n=repeats.reduce((a,b)=>a+b,0);
   if(!Number.isFinite(n)||n>1800)throw Error('Split this sentence into shorter lines.');
@@ -85,6 +77,27 @@ async function speak(line,vocab,opt){
     const spec=spectrogram(audio);
     const src=await reference(spec);
     audio=(await run('convert',{spec,source:tensor(src,[1,256,1]),target:tensor(opt.target,[1,256,1])})).audio.data;
+  }
+  return audio;
+}
+// Cache raw built-in speech only. Volume and inter-sentence pauses are applied later.
+const rendered=new Map(),maxAudioBytes=8*1024*1024;
+let audioBytes=0,vocabulary;
+async function render(line,vocab,opt){
+  const key=JSON.stringify([line,opt.speaker,opt.natural,opt.speed,opt.pitch]);
+  let audio=opt.target?null:rendered.get(key);
+  if(audio){
+    rendered.delete(key);rendered.set(key,audio);
+  }else{
+    audio=await speak(line,vocab,opt);
+    if(!opt.target&&audio.byteLength<=maxAudioBytes){
+      while(audioBytes+audio.byteLength>maxAudioBytes||rendered.size>=96){
+        const first=rendered.keys().next().value;
+        audioBytes-=rendered.get(first).byteLength;rendered.delete(first);
+      }
+      // Do not retain a view into an inference buffer between calls.
+      rendered.set(key,audio.slice());audioBytes+=audio.byteLength;
+    }
   }
   return finishAudio(audio,opt.volume,opt.natural);
 }
@@ -100,12 +113,12 @@ self.onmessage=async({data:d})=>{
     if(d.pcm)return postMessage({embedding:await profile(d.pcm)});
     if(d.samples)return postMessage({mp3:mp3(d.samples)});
     if(typeof durationFrames==='undefined')importScripts('fit.js','prosody.js');
-    const vocab=await (await fetch('tokens.json')).json();
+    const vocab=vocabulary??=await (await fetch('tokens.json')).json();
     const bad=[...new Set([...d.lines.join('')].filter(c=>vocab[c]===undefined))];
     if(bad.length)throw Error('Replace unsupported characters in the dictionary: '+bad.join(' '));
     for(let i=0;i<d.lines.length;i++){
       postMessage({status:'Speaking '+(i+1)+' of '+d.lines.length+'…'});
-      const chunk=await speak(d.lines[i],vocab,d);
+      const chunk=await render(d.lines[i],vocab,d);
       postMessage({chunk},[chunk.buffer]);
     }
     postMessage({done:true});

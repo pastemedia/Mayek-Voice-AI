@@ -1,4 +1,6 @@
-# Mayek Voice 0.3.1 preview
+# Mayek Voice 0.4.0 preview
+
+See [voice tuning and performance](VOICE-TUNING.md) for the 0.4.0 results, measurements and training instructions.
 
 See the [0.3.1 audit](AUDIT.md) for performance measurements, privacy fixes, regression checks and remaining limitations.
 
@@ -21,13 +23,13 @@ Both clients run the same local HTML and JavaScript app. Android uses a Java Web
 
 Recognition runs in a separate worker with a 16 kHz mono stream, NeMo 80-bin feature extraction, quantized Manipuri IndicConformer and greedy CTC decoding. The portable conversion replaces unsupported integer convolution with zero-point subtraction and floating-point convolution. The audio worker unloads when switching modes. Only one heavy job runs at a time. The existing IndexedDB v1 object store gains a learning2 record containing an encrypted event history and transcript snapshots.
 
-A dedicated worker uses ONNX Runtime Web in single-threaded WASM mode. It runs a two-speaker Manipuri FastPitch model followed by HiFi-GAN at 22,050 Hz. The optional OpenVoice V2 converter extracts a target embedding by averaging embeddings from short reference segments and converts the base narration. This changes timbre and can preserve the base speaker's rhythm and accent. Profiles use AES-GCM with a random IV and a non-extractable Web Crypto key in IndexedDB. The key and ciphertext share the same app storage. Names, text, saved narration and exported files are not encrypted by this app.
+A dedicated worker uses ONNX Runtime Web with two WASM threads when shared memory is available in an isolated context with at least four logical processors. Other devices use one thread. It runs a two-speaker Manipuri FastPitch model followed by HiFi-GAN at 22,050 Hz. The optional OpenVoice V2 converter extracts a target embedding by averaging embeddings from short reference segments and converts the base narration. This changes timbre and can preserve the base speaker's rhythm and accent. Profiles use AES-GCM with a random IV and a non-extractable Web Crypto key in IndexedDB. The key and ciphertext share the same app storage. Names, text, saved narration and exported files are not encrypted by this app.
 
 Allow several GB of free memory. CPU synthesis may be slower than playback. The preview uses full-precision narration and a quantized recognizer on both platforms. Generate long books chapter by chapter because the assembled waveform stays in memory. A slow device can exhaust memory before export. Audio quality checks are simple level and clipping heuristics. They cannot establish consent or detect multiple speakers. Never clone or distribute a voice without permission.
 
 ## Build from source
 
-Run the following in this directory on Linux with Python 3.12, Node 22+, npm, Git, curl and unzip. To reuse packaged models, copy all seven ONNX files and both tokens.json and vocab.txt from the APK's assets directory or the portable app's resources/app/web directory into assets, then skip the Python export commands.
+Run the following in this directory on Linux with Python 3.12, Node 22+, npm, Git, curl and unzip. To reuse 0.4.0 packaged models, copy all seven ONNX files and both tokens.json and vocab.txt from the APK's assets directory or the portable app's resources/app/web directory into assets, then skip the Python export commands.
 
 ```sh
 python -m venv .venv

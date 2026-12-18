@@ -16,3 +16,6 @@ cd ../..
 python tools/export.py clone build/upstream
 python tools/export.py acoustic build/upstream/mni
 python tools/export.py vocoder build/upstream/mni
+mkdir -p build/tuning
+cp assets/encode.onnx build/tuning/base.onnx
+python tools/apply_voice.py build/tuning/base.onnx

@@ -5,10 +5,15 @@ const {pathToFileURL}=require('node:url');
 const origin='https://voice.local';
 app.commandLine.appendSwitch('disable-background-networking');
 app.whenReady().then(()=>{
-  protocol.handle('https',req=>{
+  protocol.handle('https',async req=>{
     const url=new URL(req.url);
     if(url.origin!==origin||!/^\/[a-zA-Z0-9._-]+$/.test(url.pathname))return new Response('',{status:403});
-    return net.fetch(pathToFileURL(path.join(__dirname,'web',url.pathname.slice(1))).href);
+    const result=await net.fetch(pathToFileURL(path.join(__dirname,'web',url.pathname.slice(1))).href);
+    if(!/\.(html|js|mjs)$/.test(url.pathname))return result;
+    const headers=new Headers(result.headers);
+    headers.set('Cross-Origin-Opener-Policy','same-origin');
+    headers.set('Cross-Origin-Embedder-Policy','require-corp');
+    return new Response(result.body,{headers,status:result.status});
   });
   const s=session.defaultSession;
   s.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(details,done)=>{

@@ -44,3 +44,19 @@ function finishAudio(audio,volume,natural){
     return Math.round(clampValue(-1,value,1)*32767);
   });
 }
+
+// The predictor returns a standardized pitch, which can be negative. The encoder
+// adds (curve - 1) before the pitch embedding convolution, once per token.
+function pitchCurve(line,opt){
+  const base=1+(opt.pitch-1)*1.8;
+  const curve=new Float32Array(line.length).fill(base);
+  if(!opt.natural||line.length<4)return curve;
+  const ending=line.at(-1);
+  const change=ending==='?'?.19:ending==='!'?.09:ending==='.'?-.035:0;
+  const start=Math.max(0,line.length-7);
+  for(let i=start;i<line.length;i++){
+    const t=(i-start)/(line.length-1-start);
+    curve[i]+=change*(.5-.5*Math.cos(Math.PI*t));
+  }
+  return curve;
+}
