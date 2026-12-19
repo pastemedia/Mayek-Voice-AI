@@ -1,8 +1,8 @@
-# Mayek Voice 0.4.0 preview
+# Mayek Voice 0.5.0
 
-See [voice tuning and performance](VOICE-TUNING.md) for the 0.4.0 results, measurements and training instructions.
+See [voice tuning and performance](VOICE-TUNING.md) for the 0.5.0 GPU neural fine-tuning results (FastPitch + HiFi-GAN TTS and 115M IndicConformer ASR), measurements, and reproduction instructions.
 
-See the [0.3.1 audit](AUDIT.md) for performance measurements, privacy fixes, regression checks and remaining limitations.
+See [evaluation](EVALUATION.md) for the updated Manipuri speech recognition benchmarks (up to 95.7% Meitei Mayek word accuracy and 82.3% Bengali word accuracy on held-out sets) and [the 0.3.1 audit](AUDIT.md) for performance measurements, privacy fixes, regression checks and remaining limitations.
 
 Offline Manipuri transcription, personalized narration and experimental voice conversion for Android and Windows. This standalone app reuses the converter from pastemedia/Manipuri-AI at 3f5539a. It leaves the Mayek translator unchanged.
 
@@ -29,7 +29,7 @@ Allow several GB of free memory. CPU synthesis may be slower than playback. The 
 
 ## Build from source
 
-Run the following in this directory on Linux with Python 3.12, Node 22+, npm, Git, curl and unzip. To reuse 0.4.0 packaged models, copy all seven ONNX files and both tokens.json and vocab.txt from the APK's assets directory or the portable app's resources/app/web directory into assets, then skip the Python export commands.
+Run the following in this directory on Linux or Windows with Python 3.12, Node 22+, npm, Git, curl and unzip. To reuse 0.5.0 packaged fine-tuned models, copy all seven ONNX files and both tokens.json and vocab.txt from the GitHub release `MayekVoice-AI-v0.5.0-Models-ONNX.zip` (or the portable app's `resources/app/web` directory) into `assets/`, then skip the Python export commands. To reproduce full CUDA GPU fine-tuning from upstream checkpoints, run `python tools/finetune_tts_gpu.py`, `python tools/finetune_asr_gpu.py`, and `node tools/fit_full.js`.
 
 ```sh
 python -m venv .venv

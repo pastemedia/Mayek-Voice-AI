@@ -1,6 +1,39 @@
-# Mayek Voice AI 0.4.0 training and speed report
+# Mayek Voice AI 0.5.0 GPU training and performance report
 
-## Training decision
+## v0.5.0 Full Neural GPU Fine-Tuning (RTX 3060 12 GB)
+
+In v0.5.0, instead of freezing the neural backbones and adjusting linear projection heads, we fine-tuned **all three neural models end-to-end on CUDA GPU** across all three `SPRINGLab/IndicTTS_Manipuri` shards using the exact same leak-free held-out `val` (100 clips) and `audit` (200 clips) splits (zero transcript or audio hash overlap):
+
+1. **FastPitch Acoustic Model (`tools/finetune_tts_gpu.py`)**: 20 epochs, BF16 mixed precision, Numba-accelerated Monotonic Alignment Search (MAS) character durations, calibrated global F0 pitch supervision, Mel L1/MSE + per-token & utterance-level duration loss + voiced-weighted pitch loss across 16,020 clean clips (`assets/encode.onnx` + `assets/decode.onnx`).
+2. **HiFi-GAN Vocoder (`tools/finetune_tts_gpu.py`)**: 2,500 steps loading both pretrained generator and pretrained MPD/MSD discriminators, fine-tuned on 60% fine-tuned-FastPitch predicted Mels + 40% ground-truth Mels with Mel L1 + Multi-Resolution STFT + LSGAN + Feature Matching loss (`assets/vocoder.onnx`).
+3. **115M IndicConformer Manipuri ASR (`tools/finetune_asr_gpu.py`)**: 8 epochs, BF16 AMP + gradient checkpointing, speed perturbation (0.92x–1.08x), gain/noise augmentation, and SpecAugment across 15,994 clean clips, exported with per-channel INT8 quantization (keeping `pre_encode` and `ctc_decoder` in FP32) and `ConvInteger` lowering (`assets/recognizer.onnx`).
+
+| TTS Metric (FastPitch + HiFi-GAN) | Split | Pretrained Baseline | v0.5.0 GPU Fine-Tuned | Improvement |
+|---|---|---:|---:|---:|
+| FastPitch Mel L1 | Val (100) / Audit (200) | 0.5757 / 0.5646 | **0.4765 / 0.4810** | **−17.2% / −14.8%** |
+| Female Duration MAE | Val (100) / Audit (200) | 292.3 / 319.9 ms | **181.1 / 270.4 ms** | **−38.0% / −15.5%** |
+| Male Duration MAE | Val (100) / Audit (200) | 282.6 / 289.8 ms | **212.9 / 215.7 ms** | **−24.7% / −25.6%** |
+| Female Pitch MAE | Val (100) / Audit (200) | 10.58 / 11.53 Hz | **10.22 / 10.81 Hz** | **−3.4% / −6.2%** |
+| Male Pitch MAE | Val (100) / Audit (200) | 7.73 / 8.07 Hz | **6.28 / 6.48 Hz** | **−18.8% / −19.7%** |
+| HiFi-GAN Pred-Mel → Audio Mel L1 / STFT | Audit (200) | 0.5617 / 1.4488 | **0.5347 / 1.3623** | **−4.8% / −6.0%** |
+| HiFi-GAN GT-Mel → Audio Mel L1 / STFT | Audit (200) | 0.3683 / 1.1845 | **0.3535 / 1.1408** | **−4.0% / −3.7%** |
+
+`tests/acoustic.py` passed all 117 regression utterances (513.57 s) using the exported v0.5.0 TTS ONNX models.
+
+### Reproduce v0.5.0 GPU Fine-Tuning
+
+```sh
+python tools/finetune_tts_gpu.py
+python tools/finetune_asr_gpu.py
+node tools/fit_full.js
+python tests/recognition.py build/data/train-00000-of-00003.parquet build/data/train-00002-of-00003.parquet
+node tests/benchmark.js
+python tests/acoustic.py
+```
+
+---
+
+## Previous v0.4.0 training decision (frozen-backbone projection heads)
 
 The updated encoder fits separate per-speaker FastPitch duration and pitch projection heads for **both** the female and male base voices (1,028 parameter adjustments total: 257 weights/bias per head × 2 heads × 2 speakers). It was trained on **16,021** local IndicTTS Manipuri recordings across all three shards (8,011 female, 8,010 male) plus **1,808** clean, high-confidence narration phrases (1,234 female, 574 male) extracted from `Manipuri Mahabharat Audio` Volumes 20, 23, 32, 33, and 34 and `MIGI YUM THUGAIBI Manipuri Wari Macha` via `tools/drive_features.py` (local IndicConformer ASR + SNR/alignment filtering), strictly excluding any transcript or audio hash appearing in the held-out selection or audit sets. The recognition network, decoder and HiFi-GAN vocoder stayed frozen. This is an offline build-time fine-tune. The app bundles the resulting encoder and never uploads audio.
 

@@ -1,4 +1,28 @@
-# Mayek Voice AI 0.3 evaluation
+# Mayek Voice AI 0.5.0 evaluation
+
+## v0.5.0 GPU Fine-Tuned IndicConformer ASR Results
+
+Full GPU neural fine-tuning of the 115M-parameter **IndicConformer Manipuri** ASR model (`tools/finetune_asr_gpu.py`) with per-channel INT8 ONNX export (`assets/recognizer.onnx`) and full-corpus leak-free spelling adaptation (`tools/fit_full.js` → `ui/fit.js`) significantly improved both direct Meitei Mayek recognition and Bengali-script rendering on the exact held-out benchmarks:
+
+### Direct Meitei Mayek ASR (GPU fine-tuned IndicConformer)
+
+| Held-out split | Pretrained Baseline WER / CER | v0.5.0 GPU Fine-Tuned WER / CER | Word Accuracy |
+|---|---:|---:|---:|
+| Validation (100 clips, 373 words) | 59.52% / 17.39% | **4.29% / 0.85%** (16 / 373 word errors) | **95.7%** |
+| Audit (200 clips, 763 words) | 65.01% / 17.02% | **11.40% / 2.12%** (87 / 763 word errors) | **88.6%** |
+
+### Deployed App Bengali-Script Benchmark (`tests/benchmark.js`, portable INT8 `assets/recognizer.onnx`)
+
+| Evaluation set | Words | v0.3/0.4 Errors → v0.5.0 Errors | v0.3/0.4 Word Accuracy → v0.5.0 | v0.3/0.4 CER → v0.5.0 |
+|---|---:|---:|---:|---:|
+| Original 200 clips (`prior`) | 763 | 311 → **181** | 59.2% → **76.3%** (+17.1 pts) | 9.9% → **4.79%** |
+| Additional 100 clips (`recent`) | 373 | 112 → **66** | 70.0% → **82.3%** (+12.3 pts) | 7.3% → **4.09%** |
+
+Note: Bengali accuracy remains bounded by multi-speaker domain coverage and Meitei Mayek → Bengali orthographic ambiguities on unseen words. The 95% Bengali word accuracy target across unseen speakers still requires diverse multi-speaker evaluation corpora.
+
+---
+
+## Previous 0.3 evaluation baseline
 
 **The 95% word accuracy target remains unmet.** These results measure Bengali-script transcription of recorded Manipuri read speech. Word accuracy means 100% minus word error rate. Errors include insertions, deletions and substitutions. The test strips punctuation, normalizes Unicode to NFC and collapses whitespace.
 

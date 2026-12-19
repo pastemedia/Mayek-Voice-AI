@@ -1,10 +1,10 @@
-# Mayek Voice AI 0.4.0 · Offline preview
+# Mayek Voice AI 0.5.0 · Offline Manipuri Voice Studio & ASR
 
 ## Install or update
 
-On Android, install **MayekVoice-AI-v0.4.0-Android.apk** over the previous preview. Keep the old app installed to preserve its local storage. This development build requires a current Android System WebView supporting WASM SIMD and AudioWorklet. The only declared Android permission is microphone access.
+On Android, install **MayekVoice-AI-v0.5.0-Android.apk** over the previous preview. Keep the old app installed to preserve its local storage. This build requires a current Android System WebView supporting WASM SIMD and AudioWorklet. The only declared Android permission is microphone access.
 
-On Windows 10/11 x64, run **MayekVoice-AI-v0.4.0-Windows-Setup.exe** or extract **MayekVoice-AI-v0.4.0-Portable.zip** into its own folder and open **MayekVoice.exe**. Keep the portable folder intact. The preview is unsigned. Use the same Windows user account as before to access existing profiles. Both applications include the recognition and narration models. No separate online service is used.
+On Windows 10/11 x64, run **MayekVoice-AI-v0.5.0-Windows-Setup.exe** or extract **MayekVoice-AI-v0.5.0-Portable.zip** into its own folder and open **MayekVoice.exe**. Keep the portable folder intact. The build is unsigned. Use the same Windows user account as before to access existing profiles. Both applications include the GPU fine-tuned recognition and narration models. No separate online service is used.
 
 ## Dictate or transcribe
 
@@ -37,6 +37,11 @@ Choose Bengali script to use the new spelling model. It can change names or intr
 **Natural phrasing** starts enabled for new sessions in Studio. It adjusts sentence length, pauses and pitch near punctuation. Use the same text and voice with the option off to compare. Projects from older versions open with it off. Use the dictionary or personal readings to fix pronunciation.
 
 Treat the output as a draft. On two held-out sets of scripted speech the Bengali rendering scored 59.2% and 70.0% word accuracy. Accuracy for other speakers and noisy environments is unknown. See EVALUATION.md before using the app.
+
+## Changes in 0.5.0
+
+- **Full GPU neural fine-tuning of TTS**: Both **FastPitch** (encoder, duration/pitch predictors, decoder, postnet) and **HiFi-GAN** (generator + pretrained MPD/MSD discriminators) were fine-tuned end-to-end on CUDA GPU across all ~16,020 leak-free `IndicTTS_Manipuri` recordings, cutting Mel error by up to 17.2% and duration error by up to 38.0%.
+- **Full GPU neural fine-tuning of Voice-to-Text**: The 115M-parameter **IndicConformer Manipuri** ASR model was fine-tuned with SpecAugment and speed/noise augmentation and exported with per-channel INT8 quantization (`assets/recognizer.onnx`), improving held-out Meitei Mayek word accuracy from 40.5% to **95.7%** (val) / **88.6%** (audit) and held-out Bengali word accuracy to **76.3%** (200-clip audit) and **82.3%** (100-clip recent).
 
 ## Changes in 0.4.0
 

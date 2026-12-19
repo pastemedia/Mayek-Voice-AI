@@ -1,6 +1,6 @@
 Unicode true
 Name "Mayek Voice"
-OutFile "../dist/MayekVoice-AI-v0.4.0-Windows-Setup.exe"
+OutFile "..\dist\MayekVoice-AI-v0.5.0-Windows-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Mayek Voice"
 RequestExecutionLevel user
 SetCompressor zlib
@@ -10,7 +10,7 @@ UninstPage uninstConfirm
 UninstPage instfiles
 Section
 SetOutPath "$INSTDIR"
-File /r "../build/windows/*"
+File /r "..\build\windows\*"
 WriteUninstaller "$INSTDIR\Uninstall.exe"
 CreateShortCut "$SMPROGRAMS\Mayek Voice.lnk" "$INSTDIR\MayekVoice.exe"
 WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MayekVoice" "DisplayName" "Mayek Voice"
